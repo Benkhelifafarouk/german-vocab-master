@@ -10,13 +10,19 @@ import path from 'node:path';
 const singleFile = process.env.SINGLEFILE === 'true';
 
 export default defineConfig({
-  base: './',
+  // Relative base keeps every asset, the manifest and the service worker
+  // working from the GitHub Pages project sub-path
+  // (https://benkhelifafarouk.github.io/german-vocab-master/) as well as from a
+  // domain root or local preview. Override with BASE_PATH if ever needed.
+  base: process.env.BASE_PATH || './',
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       disable: singleFile,
-      includeAssets: ['favicon.svg', 'icons/*.png'],
+      // Icons and favicon are already matched by globPatterns below; letting
+      // the plugin add manifest icons too would precache them twice.
+      includeManifestIcons: false,
       manifest: {
         name: 'German Vocabulary Master',
         short_name: 'Vokabeln',

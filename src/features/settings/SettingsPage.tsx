@@ -67,6 +67,7 @@ export function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<DatabaseBackup | null>(null);
   const [restored, setRestored] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const auto = getAutoBackupInfo();
 
   if (!settings) return null;
@@ -74,9 +75,28 @@ export function SettingsPage() {
   async function onBackupFile(file: File) {
     try {
       setPending(parseBackup(await file.text()));
+      setNotice(null);
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  async function applyImport(mode: 'replace' | 'merge') {
+    if (!pending) return;
+    const res = await importBackup(pending, mode);
+    setPending(null);
+    // A replace import may bring different settings (theme, language) with it,
+    // so rehydrate the store instead of leaving the UI out of sync.
+    await useAppStore.getState().load();
+    setNotice(t('settings.importDone', { count: res.added }));
+  }
+
+  async function restoreSnapshot() {
+    const res = await restoreAutoBackup();
+    if (!res) return;
+    await useAppStore.getState().load();
+    setRestored(true);
+    setNotice(t('settings.restoreDone'));
   }
 
   return (
@@ -189,6 +209,7 @@ export function SettingsPage() {
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void onBackupFile(f);
+              e.target.value = '';
             }}
           />
         </Row>
@@ -201,17 +222,13 @@ export function SettingsPage() {
               <Button
                 variant="destructive"
                 size="sm"
-                onClick={() =>
-                  void importBackup(pending, 'replace').then(() => setPending(null))
-                }
+                onClick={() => void applyImport('replace')}
               >
                 {t('settings.importReplace')}
               </Button>
               <Button
                 size="sm"
-                onClick={() =>
-                  void importBackup(pending, 'merge').then(() => setPending(null))
-                }
+                onClick={() => void applyImport('merge')}
               >
                 {t('settings.importMerge')}
               </Button>
@@ -220,6 +237,9 @@ export function SettingsPage() {
               </Button>
             </div>
           </div>
+        )}
+        {notice && (
+          <p className="p-4 text-sm font-medium text-success">{notice}</p>
         )}
         <Separator />
         <Row
@@ -238,7 +258,7 @@ export function SettingsPage() {
               variant="outline"
               size="sm"
               disabled={restored}
-              onClick={() => void restoreAutoBackup().then(() => setRestored(true))}
+              onClick={() => void restoreSnapshot()}
             >
               <RotateCcw className="size-4" />
             </Button>

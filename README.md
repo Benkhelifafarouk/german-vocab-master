@@ -1,7 +1,8 @@
 # German Vocabulary Master
 
-[![Deploy](https://github.com/ploutoscrypto/german-vocab-master/actions/workflows/deploy.yml/badge.svg)](https://github.com/ploutoscrypto/german-vocab-master/actions/workflows/deploy.yml)
-**Live app:** https://ploutoscrypto.github.io/german-vocab-master/
+[![Deploy](https://github.com/Benkhelifafarouk/german-vocab-master/actions/workflows/deploy.yml/badge.svg)](https://github.com/Benkhelifafarouk/german-vocab-master/actions/workflows/deploy.yml)
+**Live app:** https://benkhelifafarouk.github.io/german-vocab-master/
+**Repository:** https://github.com/Benkhelifafarouk/german-vocab-master
 
 An **offline-first Progressive Web App** for permanently remembering German
 vocabulary. Import messy word lists from ChatGPT (TXT / Markdown / CSV / paste)
@@ -66,14 +67,18 @@ Requires **Node 20+**.
 ## Deployment
 
 `dist/` is a static site. Every asset path, the service-worker scope and the
-manifest are **relative**, and routing uses `HashRouter`, so it works from a
-sub-path (`user.github.io/repo/`) as well as a domain root — no configuration.
+manifest are **relative**, and routing uses `HashRouter`, so it works from the
+GitHub Pages sub-path
+([`/german-vocab-master/`](https://benkhelifafarouk.github.io/german-vocab-master/))
+as well as from a domain root — no configuration needed.
 
 ### GitHub Pages (CI included)
 
-`.github/workflows/deploy.yml` runs install → typecheck → **tests** → build →
-publish on every push to `main`. See **[PUSH.md](./PUSH.md)** for the three
-commands.
+The live site is deployed to
+**https://benkhelifafarouk.github.io/german-vocab-master/** by
+`.github/workflows/deploy.yml`, which runs install → typecheck → **tests** →
+build → publish on every push to `main`. See **[PUSH.md](./PUSH.md)** for the
+deploy flow.
 
 ### Cloudflare Pages / Netlify
 

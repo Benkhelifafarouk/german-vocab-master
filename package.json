@@ -4,6 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "description": "Offline-first PWA for mastering German vocabulary through spaced repetition and active recall.",
+  "homepage": "https://benkhelifafarouk.github.io/german-vocab-master/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Benkhelifafarouk/german-vocab-master.git"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

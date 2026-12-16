@@ -108,7 +108,11 @@ export async function importBackup(
         if (toAdd.length) await db.vocabulary.bulkPut(toAdd);
         added = toAdd.length;
       }
-      if (backup.settings) await db.settings.put(backup.settings);
+      // A merge keeps the current app preferences; only a full replace adopts
+      // the settings stored inside the backup.
+      if (mode === 'replace' && backup.settings) {
+        await db.settings.put(backup.settings);
+      }
     },
   );
 

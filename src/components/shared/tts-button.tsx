@@ -1,4 +1,5 @@
 import { Volume2 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { speak, ttsSupported } from '@/lib/tts';
 import { useAppStore } from '@/app/store';
@@ -11,6 +12,7 @@ export function TtsButton({
   text: string;
   className?: string;
 }) {
+  const { t } = useTranslation();
   const enabled = useAppStore((s) => s.settings?.ttsEnabled ?? true);
   if (!ttsSupported() || !enabled || !text) return null;
   return (
@@ -23,7 +25,7 @@ export function TtsButton({
         e.stopPropagation();
         speak(text);
       }}
-      aria-label="Listen"
+      aria-label={t('common.listen')}
     >
       <Volume2 />
     </Button>

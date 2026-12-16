@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, Home, Settings2, Sparkles, X } from 'lucide-react';
+import { Check, Home, RotateCcw, Settings2, Sparkles, X } from 'lucide-react';
 import type {
   QuizDirection,
   ReviewGrade,
@@ -44,6 +44,22 @@ const GRADES: {
   { grade: 'easy', variant: 'success', key: 'review.easy' },
 ];
 
+const SOURCES: SessionSource[] = [
+  'due',
+  'new',
+  'wrong',
+  'favorites',
+  'recent',
+  'random',
+  'all',
+];
+
+function parseSource(value: string | undefined): SessionSource {
+  return SOURCES.includes(value as SessionSource)
+    ? (value as SessionSource)
+    : 'due';
+}
+
 /** Auto-graded modes map their outcome onto the SM-2 grades. */
 function verdictToGrade(v: AnswerVerdict): ReviewGrade {
   if (v === 'correct') return 'good';
@@ -59,12 +75,13 @@ export function StudyPage() {
   const updateSettings = useAppStore((s) => s.update);
   const srs = settings?.srs ?? defaultSrsConfig;
 
-  const [pool, setPool] = useState<SessionSource>((source ?? 'due') as SessionSource);
+  const [pool, setPool] = useState<SessionSource>(() => parseSource(source));
   const [mode, setMode] = useState<StudyMode>(settings?.quizMode ?? 'review');
   const [direction, setDirection] = useState<QuizDirection>(
     settings?.quizDirection ?? 'de-ar',
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sessionKey, setSessionKey] = useState(0);
 
   const [all, setAll] = useState<VocabularyEntry[] | null>(null);
   const [queue, setQueue] = useState<VocabularyEntry[]>([]);
@@ -75,7 +92,7 @@ export function StudyPage() {
   const startRef = useRef(Date.now());
   const busyRef = useRef(false);
 
-  // Load the pool and build the queue whenever the source changes.
+  // Load the pool and build the queue whenever the source or session changes.
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -97,7 +114,7 @@ export function StudyPage() {
     return () => {
       active = false;
     };
-  }, [pool]);
+  }, [pool, sessionKey]);
 
   const current = queue.length > 0 ? queue[0] : null;
 
@@ -119,30 +136,33 @@ export function StudyPage() {
     async (grade: ReviewGrade) => {
       if (!current || busyRef.current) return;
       busyRef.current = true;
-      const ms = Date.now() - startRef.current;
-      const res = schedule(current, grade, srs);
-      await recordReview(current, grade, mode, ms);
-      setReviewed((n) => n + 1);
-      if (res.correct) setCorrect((n) => n + 1);
+      try {
+        const ms = Date.now() - startRef.current;
+        const res = schedule(current, grade, srs);
+        await recordReview(current, grade, mode, ms);
+        setReviewed((n) => n + 1);
+        if (res.correct) setCorrect((n) => n + 1);
 
-      const updated = res.repeatInSession
-        ? await db.vocabulary.get(current.id)
-        : undefined;
-      setQueue((prev) => {
-        const rest = prev.slice(1);
-        if (updated) rest.splice(Math.min(rest.length, 6), 0, updated);
-        if (rest.length === 0) setFinished(true);
-        return rest;
-      });
-      // Keep the in-memory pool fresh so distractors reflect edits.
-      if (updated) {
-        setAll((prev) =>
-          prev ? prev.map((e) => (e.id === updated.id ? updated : e)) : prev,
-        );
+        const updated = res.repeatInSession
+          ? await db.vocabulary.get(current.id)
+          : undefined;
+        setQueue((prev) => {
+          const rest = prev.slice(1);
+          if (updated) rest.splice(Math.min(rest.length, 6), 0, updated);
+          if (rest.length === 0) setFinished(true);
+          return rest;
+        });
+        // Keep the in-memory pool fresh so distractors reflect edits.
+        if (updated) {
+          setAll((prev) =>
+            prev ? prev.map((e) => (e.id === updated.id ? updated : e)) : prev,
+          );
+        }
+        setRevealed(false);
+        startRef.current = Date.now();
+      } finally {
+        busyRef.current = false;
       }
-      setRevealed(false);
-      startRef.current = Date.now();
-      busyRef.current = false;
     },
     [current, mode, srs],
   );
@@ -163,13 +183,30 @@ export function StudyPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [item, revealed, advance]);
 
+  const restartSession = useCallback(() => {
+    setReviewed(0);
+    setCorrect(0);
+    setFinished(false);
+    setRevealed(false);
+    setSessionKey((k) => k + 1);
+  }, []);
+
   function persistMode(m: StudyMode) {
     setMode(m);
     void updateSettings({ quizMode: m });
+    if (finished) restartSession();
   }
   function persistDirection(d: QuizDirection) {
     setDirection(d);
     void updateSettings({ quizDirection: d });
+    if (finished) restartSession();
+  }
+  function changePool(p: SessionSource) {
+    setSettingsOpen(false);
+    setReviewed(0);
+    setCorrect(0);
+    if (p !== pool) setPool(p);
+    else if (finished) setSessionKey((k) => k + 1);
   }
 
   if (all === null) {
@@ -189,13 +226,17 @@ export function StudyPage() {
             {t('review.doneDesc', { count: reviewed, accuracy: pct(correct, reviewed) })}
           </p>
           <div className="mt-6 flex flex-col gap-2">
-            <Button size="lg" onClick={() => navigate('/')}>
-              <Home />
-              {t('review.backHome')}
+            <Button size="lg" onClick={restartSession}>
+              <RotateCcw />
+              {t('quiz.practiceAgain')}
             </Button>
             <Button variant="outline" onClick={() => setSettingsOpen(true)}>
               <Settings2 />
-              {t('quiz.practiceAgain')}
+              {t('quiz.settingsTitle')}
+            </Button>
+            <Button variant="ghost" onClick={() => navigate('/')}>
+              <Home />
+              {t('review.backHome')}
             </Button>
           </div>
         </div>
@@ -207,12 +248,7 @@ export function StudyPage() {
           pool={pool}
           onModeChange={persistMode}
           onDirectionChange={persistDirection}
-          onPoolChange={(p) => {
-            setPool(p);
-            setReviewed(0);
-            setCorrect(0);
-            setSettingsOpen(false);
-          }}
+          onPoolChange={changePool}
         />
       </div>
     );
@@ -246,10 +282,7 @@ export function StudyPage() {
           pool={pool}
           onModeChange={persistMode}
           onDirectionChange={persistDirection}
-          onPoolChange={(p) => {
-            setPool(p);
-            setSettingsOpen(false);
-          }}
+          onPoolChange={changePool}
         />
       </div>
     );
@@ -410,12 +443,7 @@ export function StudyPage() {
         pool={pool}
         onModeChange={persistMode}
         onDirectionChange={persistDirection}
-        onPoolChange={(p) => {
-          setPool(p);
-          setReviewed(0);
-          setCorrect(0);
-          setSettingsOpen(false);
-        }}
+        onPoolChange={changePool}
       />
     </div>
   );

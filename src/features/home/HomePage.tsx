@@ -126,7 +126,9 @@ export function HomePage() {
         desc={
           counts.due > 0
             ? t('home.reviewTodayDesc', { count: counts.due })
-            : t('home.reviewTodayZero')
+            : counts.fresh > 0
+              ? t('home.reviewTodayNew', { count: counts.fresh })
+              : t('home.reviewTodayZero')
         }
         onClick={() => navigate('/study/due')}
         className="lg:min-h-[9rem]"

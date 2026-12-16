@@ -46,7 +46,7 @@ export function EditWordDialog({
   ) => setForm((f) => (f ? { ...f, [key]: value } : f));
 
   async function save() {
-    if (!form) return;
+    if (!form || !form.german.trim()) return;
     await updateEntry(form.id, {
       german: form.german.trim(),
       article: form.article,
@@ -173,7 +173,9 @@ export function EditWordDialog({
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               {t('common.cancel')}
             </Button>
-            <Button onClick={() => void save()}>{t('common.save')}</Button>
+            <Button onClick={() => void save()} disabled={!form.german.trim()}>
+              {t('common.save')}
+            </Button>
           </div>
         </div>
       </DialogContent>

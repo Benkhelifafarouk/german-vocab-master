@@ -1,5 +1,7 @@
 # User Guide — German Vocabulary Master
 
+**Live app:** https://benkhelifafarouk.github.io/german-vocab-master/
+
 Everything you need to use the app day to day. It works offline, keeps all your
 words on your own device, and is designed around one goal: **remembering German
 vocabulary permanently**.
