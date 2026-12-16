@@ -3,6 +3,7 @@
  * automatic snapshot into localStorage that acts as a safety net for smaller
  * libraries. "Never lose vocabulary."
  */
+import { Capacitor } from '@capacitor/core';
 import { db } from './database';
 import type { DatabaseBackup, VocabularyEntry } from '@/lib/types';
 import { dayKey } from '@/lib/utils';
@@ -41,10 +42,39 @@ export function backupToBlob(backup: DatabaseBackup): Blob {
 
 export async function downloadBackup(): Promise<void> {
   const backup = await exportBackup();
+  const filename = `german-vocab-backup-${dayKey()}.json`;
+
+  // Inside the Capacitor Android shell a blob-anchor download is a no-op, so
+  // write the JSON to the cache and open the system share sheet instead — the
+  // learner can save it to Files/Drive or send it to another device.
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const [{ Filesystem, Directory, Encoding }, { Share }] = await Promise.all([
+        import('@capacitor/filesystem'),
+        import('@capacitor/share'),
+      ]);
+      const written = await Filesystem.writeFile({
+        path: filename,
+        data: JSON.stringify(backup, null, 2),
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
+      await Share.share({
+        title: filename,
+        text: 'German Vocab Master backup',
+        url: written.uri,
+        dialogTitle: 'Save or share backup',
+      });
+      return;
+    } catch (err) {
+      console.warn('Native backup export failed, using browser download', err);
+    }
+  }
+
   const url = URL.createObjectURL(backupToBlob(backup));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `german-vocab-backup-${dayKey()}.json`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();

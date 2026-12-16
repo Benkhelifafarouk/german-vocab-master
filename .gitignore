@@ -18,3 +18,8 @@ public/icons/*.png
 
 # Personal ChatGPT exports stay local; a synthetic sample is committed instead
 test-fixtures/chatgpt-*.txt
+
+# Mobile build outputs and signing material
+release/
+*.jks
+*.keystore

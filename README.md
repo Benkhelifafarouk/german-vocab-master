@@ -1,7 +1,9 @@
 # German Vocabulary Master
 
 [![Deploy](https://github.com/Benkhelifafarouk/german-vocab-master/actions/workflows/deploy.yml/badge.svg)](https://github.com/Benkhelifafarouk/german-vocab-master/actions/workflows/deploy.yml)
+[![Android APK](https://github.com/Benkhelifafarouk/german-vocab-master/actions/workflows/android-release.yml/badge.svg)](https://github.com/Benkhelifafarouk/german-vocab-master/actions/workflows/android-release.yml)
 **Live app:** https://benkhelifafarouk.github.io/german-vocab-master/
+**Android APK:** https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest
 **Repository:** https://github.com/Benkhelifafarouk/german-vocab-master
 
 An **offline-first Progressive Web App** for permanently remembering German
@@ -35,6 +37,7 @@ memory science of Anki with the simplicity of a single-purpose app.
 | **Statistics** | Totals, streak, accuracy, retention, 14-day history |
 | **Favorites** | Star any word; practise favourites as their own pool |
 | **Offline PWA** | Installable, fully functional with no connection |
+| **Android app** | Capacitor 7 wrapper → installable APK published on GitHub Releases |
 | **Backup** | JSON export / import + automatic local snapshots |
 | **Languages** | English · Deutsch · العربية (RTL) · Français |
 | **Responsive** | Phone tab bar; desktop navigation rail and multi-column layouts |
@@ -61,6 +64,9 @@ Requires **Node 20+**.
 | `npm test` | Run every test suite |
 | `npm test -- e2e` | Run only suites matching "e2e" |
 | `npm run build:single` | One self-contained HTML file (easy sharing) |
+| `npm run mobile:sync` | Build web app and sync assets into `android/` |
+| `npm run mobile:apk` | Build the Android release APK (needs JDK 21 + Android SDK 35) |
+| `npm run mobile:assets` | Regenerate the mobile logo and legacy launcher icons |
 
 ---
 
@@ -94,6 +100,77 @@ Framework preset “Vite”. No extra configuration.
 
 ---
 
+## Android app (Capacitor)
+
+The same React/Vite app is packaged as a native Android application with
+**Capacitor 7**. All web assets are bundled inside the APK, so vocabulary,
+SM-2 review, quizzes, memory helper, RTL languages, and JSON backup/restore work
+**fully offline**.
+
+- **App name:** German Vocab Master
+- **Package ID:** `com.benkhelifafarouk.germanvocabmaster`
+- **Min / target SDK:** API 23 (Android 6.0) → API 35 (Android 15)
+- **Web dir:** `dist/` (synced into `android/app/src/main/assets/public`)
+
+### Download
+
+Grab the latest installable APK from
+**[GitHub Releases](https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest)**
+(`German-Vocab-Master-v1.0.0.apk`). On your phone, allow installation from
+unknown sources when prompted, then open the app.
+
+### Build locally
+
+Requires **JDK 21** and the **Android SDK** with platform 35 and build-tools
+35.0.0 (`ANDROID_HOME` / `ANDROID_SDK_ROOT` set).
+
+```bash
+npm install
+npm run mobile:apk        # build web → cap sync android → gradlew assembleRelease
+# APK: android/app/build/outputs/apk/release/app-release.apk
+```
+
+### CI & releases
+
+`.github/workflows/android-release.yml` builds the APK on every `v*` tag and on
+manual **workflow_dispatch**, then publishes a GitHub Release with the APK and
+its SHA-256 checksum attached.
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Or run the workflow manually from the **Actions** tab and supply a tag (for
+example `v1.0.0`); the tag is created if it does not exist yet.
+
+### Signing
+
+By default CI signs the release APK with the Android debug key so it is
+immediately installable for sideloading. For a production/Play-ready signature,
+add these repository secrets and the workflow will use them automatically:
+
+| Secret | Purpose |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | Base64-encoded `.keystore` / `.jks` file |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Key alias |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+```bash
+base64 -w0 my-release.keystore > keystore.b64   # paste into ANDROID_KEYSTORE_BASE64
+```
+
+### Native niceties
+
+- Hardware **Back** follows in-app history and exits from the home screen.
+- Backup export opens the Android **share sheet** (save to Files/Drive or send
+  to another device); import uses the system file picker.
+- Adaptive launcher icon, splash screen and app theme use the brand indigo
+  palette.
+
+---
+
 ## Architecture
 
 | Layer | Choice | Why |
@@ -105,6 +182,7 @@ Framework preset “Vite”. No extra configuration.
 | Scheduling | Custom SM-2 engine | Pure functions, fully unit-tested |
 | i18n | i18next | Four languages, RTL-aware |
 | PWA | vite-plugin-pwa (Workbox) | Precaching + installability |
+| Mobile | Capacitor 7 (Android) | Wraps the same `dist/` build into an offline APK |
 
 ```
 src/
@@ -118,8 +196,10 @@ src/
   i18n/        de · ar · en · fr
   lib/         types, utils, stats, tts, categories
   styles/      design tokens + globals
-scripts/       test suites and the test runner
+scripts/       test suites, the test runner and mobile asset/APK helpers
 test-fixtures/ real ChatGPT exports used by the tests
+android/       Capacitor Android project (Gradle wrapper, icons, splash)
+capacitor.config.ts  app id, name and web directory for the native shell
 ```
 
 ### Data model

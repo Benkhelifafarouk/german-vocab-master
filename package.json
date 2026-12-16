@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Offline-first PWA for mastering German vocabulary through spaced repetition and active recall.",
+  "description": "Offline-first PWA and Android app for mastering German vocabulary through spaced repetition and active recall.",
   "homepage": "https://benkhelifafarouk.github.io/german-vocab-master/",
   "repository": {
     "type": "git",
@@ -16,9 +16,17 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs",
-    "prebuild": "node scripts/generate-icons.mjs"
+    "prebuild": "node scripts/generate-icons.mjs",
+    "mobile:assets": "node scripts/generate-mobile-assets.mjs",
+    "mobile:sync": "npm run build && cap sync android",
+    "mobile:apk": "npm run mobile:sync && node scripts/build-apk.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/filesystem": "^7.1.9",
+    "@capacitor/share": "^7.0.4",
     "@radix-ui/react-dialog": "^1.1.2",
     "@radix-ui/react-label": "^2.1.0",
     "@radix-ui/react-progress": "^1.1.0",
@@ -41,6 +49,8 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^7.6.11",
     "@resvg/resvg-js": "^2.6.2",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",

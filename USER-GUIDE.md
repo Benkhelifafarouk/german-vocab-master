@@ -14,6 +14,9 @@ Open the app's URL in your phone browser, then:
 
 - **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**
 - **Android (Chrome):** tap **⋮** → **Install app** (or *Add to Home screen*)
+- **Android APK (offline install):** download `German-Vocab-Master-v1.0.0.apk`
+  from [GitHub Releases](https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest),
+  allow installation from unknown sources, and open it.
 
 It then opens fullscreen with its own icon and works with **no internet**.
 

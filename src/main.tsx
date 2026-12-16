@@ -4,9 +4,12 @@ import '@/styles/globals.css';
 import '@/i18n';
 import App from '@/app/App';
 import { autoBackup } from '@/db/backup';
+import { initNativeShell } from '@/lib/native';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root element #root not found');
+
+initNativeShell();
 
 createRoot(container).render(
   <React.StrictMode>

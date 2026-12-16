@@ -54,3 +54,19 @@ your vocabulary lives in IndexedDB on the device.
 - Every later `git push` to `main` redeploys automatically.
 - To build locally instead: `npm install && npm run build`, then serve `dist/`
   over HTTPS (installability requires HTTPS).
+
+## Android APK release
+
+The Android app (Capacitor) is built and published by
+`.github/workflows/android-release.yml`. Push a version tag or run the workflow
+manually from the **Actions** tab:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The workflow builds the web app, syncs `android/`, runs Gradle
+`assembleRelease`, and attaches `German-Vocab-Master-<tag>.apk` (+ SHA-256) to
+the GitHub Release. See the **Android app** section of `README.md` for local
+build and signing details.
