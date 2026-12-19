@@ -62,8 +62,8 @@ The Android app (Capacitor) is built and published by
 manually from the **Actions** tab:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 The workflow builds the web app, syncs `android/`, runs Gradle

@@ -52,7 +52,7 @@ function assert(label: string, cond: boolean, detail = '') {
 async function main() {
   // Imported lazily so the globals above are already in place.
   const React = (await import('react')).default;
-  const { render, screen, waitFor, cleanup } = await import('@testing-library/react');
+  const { render, screen, waitFor, cleanup, fireEvent } = await import('@testing-library/react');
   /** The nav rail repeats page labels, so text can legitimately match twice. */
   const has = (re: RegExp | string) => screen.queryAllByText(re).length > 0;
   const waitForText = (re: RegExp | string, what: string) =>
@@ -60,7 +60,7 @@ async function main() {
       if (!has(re)) throw new Error(`${what} not rendered`);
     }, { timeout: 5000 });
   const { db } = await import('@/db/database');
-  const { commitImport } = await import('@/db/repositories');
+  const { commitImport, updateHints } = await import('@/db/repositories');
   const { buildPreview } = await import('@/parsing/pipeline');
   const App = (await import('@/app/App')).default;
   const { useAppStore } = await import('@/app/store');
@@ -173,6 +173,49 @@ async function main() {
     value: realIndexedDB,
     configurable: true,
   });
+
+  console.log('\n--- 8. study hints: hidden by default, revealed one at a time ---');
+  await db.open();
+  await Promise.all([
+    db.vocabulary.clear(),
+    db.settings.clear(),
+    db.sessions.clear(),
+    db.reviewLogs.clear(),
+    db.imports.clear(),
+  ]);
+  useAppStore.setState({ ready: false, settings: null, storageError: null });
+  await useAppStore.getState().load();
+  await useAppStore.getState().update({ uiLanguage: 'en', quizMode: 'review', quizDirection: 'de-ar' });
+
+  const hintSeed = buildPreview(
+    ['Deutsch', 'Artikel', 'Bedeutung (AR)', 'Haus', 'das', 'بيت'].join('\n'),
+    [],
+    'hints',
+  );
+  await commitImport({ fresh: hintSeed.fresh, merges: [], needsReview: [], filename: 'hints' });
+  const hintEntry = (await db.vocabulary.where('normalized').equals('haus').first())!;
+  await updateHints(hintEntry.id, 'sounds like house', 'starts with H');
+
+  dom.window.location.hash = '#/study/all';
+  render(React.createElement(App));
+  await waitForText(/Show Hint 1/i, 'hint 1 button');
+  assert('hint 1 starts hidden behind a button', has(/Show Hint 1/i));
+  assert('hint 2 is not offered before hint 1', !has(/Show Hint 2/i));
+  assert('saved hint text is not visible yet', !has(/sounds like house/i));
+  assert('add/edit hint button sits on the card', has(/Add \/ Edit Hint/i));
+
+  fireEvent.click(screen.getByRole('button', { name: /Show Hint 1/i }));
+  await waitForText(/sounds like house/i, 'revealed hint 1');
+  assert('first click reveals hint 1', has(/sounds like house/i));
+  assert('hint 2 stays hidden after hint 1', !has(/starts with H/i));
+  await waitForText(/Show Hint 2/i, 'hint 2 button');
+  assert('hint 2 button appears only after hint 1', has(/Show Hint 2/i));
+
+  fireEvent.click(screen.getByRole('button', { name: /Show Hint 2/i }));
+  await waitForText(/starts with H/i, 'revealed hint 2');
+  assert('second click reveals hint 2', has(/starts with H/i));
+  assert('no reveal buttons remain after hint 2', !has(/Show Hint 1/i) && !has(/Show Hint 2/i));
+  cleanup();
 
   console.log(`\n${failures === 0 ? 'ALL PASSED ✅' : failures + ' FAILED ❌'}`);
   process.exit(failures === 0 ? 0 : 1);

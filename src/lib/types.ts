@@ -45,6 +45,9 @@ export interface VocabularyEntry {
   category: string;
   difficulty: Difficulty;
   notes: string;
+  /** Optional user hints revealed progressively during review (max 2). */
+  hint1?: string;
+  hint2?: string;
   /** Where the word came from (conversation title / file name). */
   source: string;
   importedDate: number;
@@ -164,6 +167,9 @@ export interface ParsedCandidate {
   english: string;
   examples: string[];
   category: string;
+  /** Optional hints carried by a parsed/imported candidate (max 2). */
+  hint1?: string;
+  hint2?: string;
   /** 0..1 — how confident the extractor is this is real vocabulary. */
   confidence: number;
   raw: string;

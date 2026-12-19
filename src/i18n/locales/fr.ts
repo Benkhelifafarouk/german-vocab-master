@@ -71,6 +71,23 @@ const fr: Resources = {
   flashcards: {
     tapToFlip: 'Touchez pour retourner',
   },
+  hints: {
+    addEdit: 'Ajouter / modifier un indice',
+    add: 'Ajouter un indice',
+    edit: "Modifier l'indice",
+    title: 'Indices — {{word}}',
+    desc: 'Ajoutez jusqu’à deux indices courts. Ils restent masqués pendant la révision jusqu’à ce que vous les demandiez.',
+    field1: 'Indice 1',
+    field2: 'Indice 2',
+    placeholder1: 'Premier indice (ex. sonorité, première lettre)',
+    placeholder2: 'Deuxième indice (facultatif)',
+    show1: 'Afficher l’indice 1',
+    show2: 'Afficher l’indice 2',
+    label: 'Indice {{n}}',
+    saved: 'Indices enregistrés',
+    limitNote: 'Jusqu’à 2 indices par mot',
+    remove: 'Supprimer les indices',
+  },
   import: {
     title: 'Importer du vocabulaire',
     subtitle: "Collez n'importe quoi depuis ChatGPT, ou déposez un fichier. On extrait les mots et on ignore le reste.",

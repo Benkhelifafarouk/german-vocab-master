@@ -161,6 +161,22 @@ works out on your device:
 - **Opposites** and **related words** from your own collection
 - **Example** — a simple sentence if the word has none
 
+### Your own two hints
+
+Every word can carry **two personal hints** (for example a sound-alike, the
+first letter, or a short clue in your own words).
+
+- During any study or quiz session, tap **Add / Edit Hint** right on the card to
+  add or change Hint 1 and Hint 2 for that exact word — your session progress
+  is kept.
+- You can also edit the same two fields from any word's detail page in the
+  **Words** tab.
+- On later reviews hints stay **hidden** so you still recall actively. Tap
+  **Show Hint 1** first; only after that does **Show Hint 2** appear.
+- Hints are saved in your local database and included in JSON backups and
+  automatic snapshots. Re-importing a word never overwrites hints you already
+  saved.
+
 ---
 
 ## 6. Finding and organising words

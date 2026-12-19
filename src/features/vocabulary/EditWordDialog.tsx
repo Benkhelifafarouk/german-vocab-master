@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
 import type { Article, VocabularyEntry } from '@/lib/types';
 import { CATEGORIES } from '@/lib/categories';
+import { MAX_HINT_LENGTH, normalizeHints } from '@/lib/hints';
 import { deleteEntry, updateEntry } from '@/db/repositories';
 import {
   Dialog,
@@ -32,10 +33,14 @@ export function EditWordDialog({
   const { t } = useTranslation();
   const [form, setForm] = useState<VocabularyEntry | null>(entry);
   const [examplesText, setExamplesText] = useState('');
+  const [hint1Text, setHint1Text] = useState('');
+  const [hint2Text, setHint2Text] = useState('');
 
   useEffect(() => {
     setForm(entry);
     setExamplesText(entry?.examples.join('\n') ?? '');
+    setHint1Text(entry?.hint1 ?? '');
+    setHint2Text(entry?.hint2 ?? '');
   }, [entry]);
 
   if (!form) return null;
@@ -59,6 +64,7 @@ export function EditWordDialog({
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
+      ...normalizeHints(hint1Text, hint2Text),
     });
     onOpenChange(false);
   }
@@ -159,6 +165,37 @@ export function EditWordDialog({
               value={form.notes}
               onChange={(e) => set('notes', e.target.value)}
               className="min-h-[60px]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="edit-hint-1">{t('hints.field1')}</Label>
+              <span className="text-[11px] text-muted-foreground">
+                {t('hints.limitNote')}
+              </span>
+            </div>
+            <Input
+              id="edit-hint-1"
+              value={hint1Text}
+              onChange={(e) => setHint1Text(e.target.value)}
+              placeholder={t('hints.placeholder1')}
+              maxLength={MAX_HINT_LENGTH}
+              dir="auto"
+              autoComplete="off"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-hint-2">{t('hints.field2')}</Label>
+            <Input
+              id="edit-hint-2"
+              value={hint2Text}
+              onChange={(e) => setHint2Text(e.target.value)}
+              placeholder={t('hints.placeholder2')}
+              maxLength={MAX_HINT_LENGTH}
+              dir="auto"
+              autoComplete="off"
             />
           </div>
 

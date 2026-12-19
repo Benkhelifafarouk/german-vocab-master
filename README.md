@@ -33,6 +33,7 @@ memory science of Anki with the simplicity of a single-purpose app.
 | **Directions** | DE→AR · AR→DE · DE→EN · EN→DE |
 | **Word pools** | Due · New · Wrong words · Favorites · Recent · Random · All |
 | **Memory helper** | Compound splitting, gender rules, false friends, separable verbs, opposites |
+| **Two hints** | Save up to 2 personal hints per word; hidden during review, revealed one at a time |
 | **Search** | Instant, across German / English / Arabic / category |
 | **Statistics** | Totals, streak, accuracy, retention, 14-day history |
 | **Favorites** | Star any word; practise favourites as their own pool |
@@ -104,8 +105,8 @@ Framework preset “Vite”. No extra configuration.
 
 The same React/Vite app is packaged as a native Android application with
 **Capacitor 7**. All web assets are bundled inside the APK, so vocabulary,
-SM-2 review, quizzes, memory helper, RTL languages, and JSON backup/restore work
-**fully offline**.
+SM-2 review, quizzes, memory helper, two-hint recall, RTL languages, and JSON
+backup/restore work **fully offline**.
 
 - **App name:** German Vocab Master
 - **Package ID:** `com.benkhelifafarouk.germanvocabmaster`
@@ -116,7 +117,7 @@ SM-2 review, quizzes, memory helper, RTL languages, and JSON backup/restore work
 
 Grab the latest installable APK from
 **[GitHub Releases](https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest)**
-(`German-Vocab-Master-v1.0.0.apk`). On your phone, allow installation from
+(`German-Vocab-Master-v1.1.0.apk`). On your phone, allow installation from
 unknown sources when prompted, then open the app.
 
 ### Build locally
@@ -137,12 +138,12 @@ manual **workflow_dispatch**, then publishes a GitHub Release with the APK and
 its SHA-256 checksum attached.
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 Or run the workflow manually from the **Actions** tab and supply a tag (for
-example `v1.0.0`); the tag is created if it does not exist yet.
+example `v1.1.0`); the tag is created if it does not exist yet.
 
 ### Signing
 

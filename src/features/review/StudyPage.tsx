@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Check, Home, RotateCcw, Settings2, Sparkles, X } from 'lucide-react';
+import { Check, Home, Lightbulb, PencilLine, RotateCcw, Settings2, Sparkles, X } from 'lucide-react';
 import type {
   QuizDirection,
   ReviewGrade,
@@ -17,6 +17,11 @@ import { useAppStore } from '@/app/store';
 import { buildMemoryContext, generateInsights } from '@/memory/mnemonic';
 import { MemoryPanel } from '@/components/shared/memory-panel';
 import { cn, pct, relativeDue } from '@/lib/utils';
+import {
+  entryHints,
+  getHintRevealState,
+  revealNextHint,
+} from '@/lib/hints';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { EmptyState } from '@/components/shared/empty-state';
@@ -25,6 +30,7 @@ import { buildQuizItem, isRtlFace } from '@/features/quiz/session';
 import type { AnswerVerdict } from '@/features/quiz/answer';
 import { TypingCard } from '@/features/quiz/TypingCard';
 import { ChoiceCard } from '@/features/quiz/ChoiceCard';
+import { HintDialog } from '@/features/quiz/HintDialog';
 import { SessionSettings } from '@/features/quiz/SessionSettings';
 
 const ARTICLE_COLOR: Record<string, string> = {
@@ -86,6 +92,8 @@ export function StudyPage() {
   const [all, setAll] = useState<VocabularyEntry[] | null>(null);
   const [queue, setQueue] = useState<VocabularyEntry[]>([]);
   const [revealed, setRevealed] = useState(false);
+  const [revealedHints, setRevealedHints] = useState(0);
+  const [hintOpen, setHintOpen] = useState(false);
   const [reviewed, setReviewed] = useState(0);
   const [correct, setCorrect] = useState(0);
   const [finished, setFinished] = useState(false);
@@ -108,6 +116,8 @@ export function StudyPage() {
         }),
       );
       setRevealed(false);
+      setRevealedHints(0);
+      setHintOpen(false);
       setFinished(false);
       startRef.current = Date.now();
     })();
@@ -118,12 +128,34 @@ export function StudyPage() {
 
   const current = queue.length > 0 ? queue[0] : null;
 
-  // Rebuild the quiz item only when the card, mode or direction changes, so
-  // multiple-choice options stay stable across re-renders.
+  // Hints always start hidden on a new card so active recall stays intact.
+  useEffect(() => {
+    setRevealedHints(0);
+  }, [current?.id]);
+
+  // Rebuild the quiz item only when the card's quiz content, mode or direction
+  // changes, so multiple-choice options stay stable when hints are edited.
+  const currentId = current?.id;
+  const currentGerman = current?.german;
+  const currentArticle = current?.article;
+  const currentArabic = current?.arabic;
+  const currentEnglish = current?.english;
+  const currentCategory = current?.category;
   const item = useMemo(() => {
     if (!current || !all) return null;
     return buildQuizItem(current, all, mode, direction);
-  }, [current, all, mode, direction]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    currentId,
+    currentGerman,
+    currentArticle,
+    currentArabic,
+    currentEnglish,
+    currentCategory,
+    all,
+    mode,
+    direction,
+  ]);
 
   // Indexes for the memory helper are built once per loaded pool, not per card.
   const memoryCtx = useMemo(() => buildMemoryContext(all ?? []), [all]);
@@ -159,6 +191,7 @@ export function StudyPage() {
           );
         }
         setRevealed(false);
+        setRevealedHints(0);
         startRef.current = Date.now();
       } finally {
         busyRef.current = false;
@@ -167,10 +200,20 @@ export function StudyPage() {
     [current, mode, srs],
   );
 
-  // Keyboard shortcuts for the self-graded modes.
+  // Keyboard shortcuts for the self-graded modes (suspended while a dialog is open).
   useEffect(() => {
-    if (!item || item.mode === 'typing' || item.mode === 'multiple-choice') return;
+    if (
+      !item ||
+      item.mode === 'typing' ||
+      item.mode === 'multiple-choice' ||
+      hintOpen ||
+      settingsOpen
+    ) {
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[role="dialog"]')) return;
       if (!revealed && (e.code === 'Space' || e.code === 'Enter')) {
         e.preventDefault();
         setRevealed(true);
@@ -181,14 +224,22 @@ export function StudyPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [item, revealed, advance]);
+  }, [item, revealed, advance, hintOpen, settingsOpen]);
 
   const restartSession = useCallback(() => {
     setReviewed(0);
     setCorrect(0);
     setFinished(false);
     setRevealed(false);
+    setRevealedHints(0);
+    setHintOpen(false);
     setSessionKey((k) => k + 1);
+  }, []);
+
+  /** Persist a hint edit without disturbing the current queue/progress. */
+  const handleHintsSaved = useCallback((updated: VocabularyEntry) => {
+    setQueue((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+    setRevealedHints((n) => Math.min(n, entryHints(updated).length));
   }, []);
 
   function persistMode(m: StudyMode) {
@@ -205,6 +256,8 @@ export function StudyPage() {
     setSettingsOpen(false);
     setReviewed(0);
     setCorrect(0);
+    setRevealed(false);
+    setRevealedHints(0);
     if (p !== pool) setPool(p);
     else if (finished) setSessionKey((k) => k + 1);
   }
@@ -293,6 +346,7 @@ export function StudyPage() {
   const promptRtl = isRtlFace(item.promptFace);
   const answerRtl = isRtlFace(item.answerFace);
   const selfGraded = item.mode === 'review' || item.mode === 'flashcard';
+  const hintState = getHintRevealState(current, revealedHints);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
@@ -352,6 +406,57 @@ export function StudyPage() {
           {item.promptFace === 'german' && current.plural && (
             <p className="mt-2 text-sm text-muted-foreground">Pl. {current.plural}</p>
           )}
+
+          {/* Hints — hidden by default; revealed one at a time on demand */}
+          <div className="mt-4 flex w-full max-w-md flex-col items-center gap-2 lg:max-w-xl">
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {hintState.canRevealMore && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="rounded-full"
+                  onClick={() =>
+                    setRevealedHints((n) =>
+                      revealNextHint(n, hintState.hints.length),
+                    )
+                  }
+                >
+                  <Lightbulb className="text-warning" />
+                  {hintState.nextHintNumber === 2
+                    ? t('hints.show2')
+                    : t('hints.show1')}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="rounded-full text-muted-foreground hover:text-foreground"
+                onClick={() => setHintOpen(true)}
+              >
+                <PencilLine />
+                {t('hints.addEdit')}
+              </Button>
+            </div>
+
+            {hintState.visible.length > 0 && (
+              <div className="w-full animate-fade-in space-y-1.5">
+                {hintState.visible.map((hint, i) => (
+                  <div
+                    key={`${i}-${hint}`}
+                    className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-start text-sm"
+                  >
+                    <Lightbulb className="mt-0.5 size-4 shrink-0 text-warning" />
+                    <p className="min-w-0 flex-1 break-words" dir="auto">
+                      <span className="me-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        {t('hints.label', { n: i + 1 })}
+                      </span>
+                      {hint}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           {selfGraded && !revealed && (
             <p className="mt-6 text-sm text-muted-foreground">{t('review.thinkPrompt')}</p>
@@ -444,6 +549,12 @@ export function StudyPage() {
         onModeChange={persistMode}
         onDirectionChange={persistDirection}
         onPoolChange={changePool}
+      />
+      <HintDialog
+        entry={current}
+        open={hintOpen}
+        onOpenChange={setHintOpen}
+        onSaved={handleHintsSaved}
       />
     </div>
   );

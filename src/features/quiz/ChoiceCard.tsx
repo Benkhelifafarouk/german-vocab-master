@@ -21,9 +21,11 @@ export function ChoiceCard({
     setPicked(null);
   }, [item.entry.id, item.direction]);
 
-  // Keyboard: 1–4 selects an option.
+  // Keyboard: 1–4 selects an option (ignored while a dialog is open).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.('[role="dialog"]')) return;
       if (picked !== null) {
         if (e.key === 'Enter') onResolved(picked === item.correctIndex);
         return;

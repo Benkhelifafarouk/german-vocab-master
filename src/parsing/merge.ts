@@ -1,4 +1,5 @@
 import type { ParsedCandidate, VocabularyEntry } from '@/lib/types';
+import { mergeHints } from '@/lib/hints';
 
 export function uniqueExamples(list: string[]): string[] {
   const seen = new Set<string>();
@@ -19,6 +20,7 @@ export function mergeCandidates(
   a: ParsedCandidate,
   b: ParsedCandidate,
 ): ParsedCandidate {
+  const hints = mergeHints(a, b);
   return {
     german: a.german,
     article: a.article ?? b.article,
@@ -29,6 +31,8 @@ export function mergeCandidates(
     english: a.english || b.english,
     examples: uniqueExamples([...a.examples, ...b.examples]),
     category: a.category !== 'unknown' ? a.category : b.category,
+    hint1: hints.hint1,
+    hint2: hints.hint2,
     confidence: Math.max(a.confidence, b.confidence),
     raw: a.raw,
   };
@@ -39,6 +43,7 @@ export function applyCandidateToEntry(
   existing: VocabularyEntry,
   c: ParsedCandidate,
 ): VocabularyEntry {
+  const hints = mergeHints(existing, c);
   return {
     ...existing,
     article: existing.article ?? c.article,
@@ -50,5 +55,7 @@ export function applyCandidateToEntry(
     category:
       existing.category !== 'unknown' ? existing.category : c.category,
     pos: existing.pos !== 'other' ? existing.pos : c.pos,
+    hint1: hints.hint1,
+    hint2: hints.hint2,
   };
 }

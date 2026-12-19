@@ -69,6 +69,23 @@ const en = {
   flashcards: {
     tapToFlip: 'Tap to flip',
   },
+  hints: {
+    addEdit: 'Add / Edit Hint',
+    add: 'Add Hint',
+    edit: 'Edit Hint',
+    title: 'Hints — {{word}}',
+    desc: 'Add up to two short clues. They stay hidden during review until you ask for them.',
+    field1: 'Hint 1',
+    field2: 'Hint 2',
+    placeholder1: 'First clue (e.g. sound-alike, first letter)',
+    placeholder2: 'Second clue (optional)',
+    show1: 'Show Hint 1',
+    show2: 'Show Hint 2',
+    label: 'Hint {{n}}',
+    saved: 'Hints saved',
+    limitNote: 'Up to 2 hints per word',
+    remove: 'Remove hints',
+  },
   import: {
     title: 'Import vocabulary',
     subtitle: 'Paste anything from ChatGPT, or drop a file. We extract the words and skip the noise.',

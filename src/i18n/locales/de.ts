@@ -71,6 +71,23 @@ const de: Resources = {
   flashcards: {
     tapToFlip: 'Tippen zum Umdrehen',
   },
+  hints: {
+    addEdit: 'Hinweis hinzufügen / bearbeiten',
+    add: 'Hinweis hinzufügen',
+    edit: 'Hinweis bearbeiten',
+    title: 'Hinweise — {{word}}',
+    desc: 'Füge bis zu zwei kurze Hinweise hinzu. Sie bleiben beim Wiederholen verborgen, bis du sie aufrufst.',
+    field1: 'Hinweis 1',
+    field2: 'Hinweis 2',
+    placeholder1: 'Erster Hinweis (z. B. Klang, erster Buchstabe)',
+    placeholder2: 'Zweiter Hinweis (optional)',
+    show1: 'Hinweis 1 zeigen',
+    show2: 'Hinweis 2 zeigen',
+    label: 'Hinweis {{n}}',
+    saved: 'Hinweise gespeichert',
+    limitNote: 'Bis zu 2 Hinweise pro Wort',
+    remove: 'Hinweise entfernen',
+  },
   import: {
     title: 'Vokabeln importieren',
     subtitle: 'Füge alles aus ChatGPT ein oder lade eine Datei hoch. Wir holen die Wörter heraus und ignorieren den Rest.',

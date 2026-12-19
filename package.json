@@ -1,7 +1,7 @@
 {
   "name": "german-vocabulary-master",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Offline-first PWA and Android app for mastering German vocabulary through spaced repetition and active recall.",
   "homepage": "https://benkhelifafarouk.github.io/german-vocab-master/",

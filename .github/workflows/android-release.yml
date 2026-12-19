@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to create or update (for example v1.0.0)'
+        description: 'Release tag to create or update (for example v1.1.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.1.0'
       prerelease:
         description: 'Mark this release as a pre-release'
         required: false
@@ -122,7 +122,8 @@ jobs:
             - Offline vocabulary library with 30 auto-assigned categories, *Needs review* bucket and dedup/merge importer (TXT / Markdown / CSV / paste / ChatGPT exports)
             - SM-2 spaced repetition with Anki-style learning steps, Today's Review, quiz modes (active recall, flashcards, typing, multiple choice, mixed), directions DE→AR / AR→DE / DE→EN / EN→DE, and all word pools
             - Memory helper, instant search, favorites, 14-day statistics, and 4 interface languages (English, Deutsch, العربية with RTL, Français)
-            - JSON backup export/import through the Android share sheet and file picker, plus automatic local snapshots
+            - Two-hint system: save up to 2 personal hints per word during study or from the word editor; hints stay hidden on review and reveal one at a time (Show Hint 1 → Show Hint 2)
+            - JSON backup export/import through the Android share sheet and file picker, plus automatic local snapshots — hints included and backward-compatible with older backups
             - All web assets bundled inside the APK — no internet connection required
 
             ### Download

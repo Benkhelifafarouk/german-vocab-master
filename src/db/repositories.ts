@@ -15,6 +15,7 @@ import type {
   VocabularyEntry,
 } from '@/lib/types';
 import { dayKey, normalizeGerman, normalizeSearch, uuid } from '@/lib/utils';
+import { normalizeHints } from '@/lib/hints';
 import { defaultSrsConfig, initialSrs, schedule } from '@/srs/sm2';
 import { applyCandidateToEntry } from '@/parsing/merge';
 
@@ -53,6 +54,7 @@ export function entryFromCandidate(
   srs = defaultSrsConfig,
 ): VocabularyEntry {
   const init = initialSrs(srs, now);
+  const hints = normalizeHints(c.hint1, c.hint2);
   return {
     id: uuid(),
     german: c.german,
@@ -67,6 +69,8 @@ export function entryFromCandidate(
     category: c.category,
     difficulty: 'medium',
     notes: '',
+    hint1: hints.hint1,
+    hint2: hints.hint2,
     source,
     importedDate: now,
     reviewCount: 0,
@@ -193,11 +197,38 @@ export async function updateEntry(
   id: string,
   patch: Partial<VocabularyEntry>,
 ): Promise<void> {
-  const next = { ...patch };
+  const next: Partial<VocabularyEntry> = { ...patch };
   if (typeof patch.german === 'string') {
     next.normalized = normalizeGerman(patch.german);
   }
+  if ('hint1' in patch || 'hint2' in patch) {
+    const existing = await db.vocabulary.get(id);
+    const hints = normalizeHints(
+      'hint1' in patch ? patch.hint1 : existing?.hint1,
+      'hint2' in patch ? patch.hint2 : existing?.hint2,
+    );
+    next.hint1 = hints.hint1;
+    next.hint2 = hints.hint2;
+  }
   await db.vocabulary.update(id, next);
+}
+
+/**
+ * Save the two hint slots for a word directly (used while studying). Passing
+ * empty/undefined values clears that slot; returns the refreshed entry.
+ */
+export async function updateHints(
+  id: string,
+  hint1: string | null | undefined,
+  hint2: string | null | undefined,
+): Promise<VocabularyEntry | undefined> {
+  const hints = normalizeHints(hint1, hint2);
+  const patch: Partial<VocabularyEntry> = {
+    hint1: hints.hint1,
+    hint2: hints.hint2,
+  };
+  await db.vocabulary.update(id, patch);
+  return db.vocabulary.get(id);
 }
 
 export async function toggleFavorite(id: string): Promise<void> {

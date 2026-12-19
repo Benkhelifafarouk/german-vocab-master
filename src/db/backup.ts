@@ -7,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { db } from './database';
 import type { DatabaseBackup, VocabularyEntry } from '@/lib/types';
 import { dayKey } from '@/lib/utils';
+import { mergeHints, normalizeHints } from '@/lib/hints';
 
 const BACKUP_VERSION = 1;
 const LS_KEY = 'gvm:autobackup';
@@ -81,12 +82,20 @@ export async function downloadBackup(): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+/** Normalise one backup row: legacy rows without hints stay valid. */
+function normalizeBackupEntry(entry: VocabularyEntry): VocabularyEntry {
+  return { ...entry, ...normalizeHints(entry.hint1, entry.hint2) };
+}
+
 export function parseBackup(text: string): DatabaseBackup {
   const data = JSON.parse(text) as DatabaseBackup;
   if (data?.app !== 'german-vocabulary-master' || !Array.isArray(data.vocabulary)) {
     throw new Error('Not a valid German Vocabulary Master backup file.');
   }
-  return data;
+  return {
+    ...data,
+    vocabulary: data.vocabulary.map(normalizeBackupEntry),
+  };
 }
 
 export interface ImportResult {
@@ -117,25 +126,37 @@ export async function importBackup(
           db.sessions.clear(),
           db.imports.clear(),
         ]);
-        await db.vocabulary.bulkPut(backup.vocabulary);
+        const vocabulary = backup.vocabulary.map(normalizeBackupEntry);
+        await db.vocabulary.bulkPut(vocabulary);
         await db.reviewLogs.bulkPut(backup.reviewLogs ?? []);
         await db.sessions.bulkPut(backup.sessions ?? []);
         await db.imports.bulkPut(backup.imports ?? []);
-        added = backup.vocabulary.length;
+        added = vocabulary.length;
       } else {
-        const existing = new Set(
-          (await db.vocabulary.toArray()).map((e) => e.normalized),
+        const existingEntries = await db.vocabulary.toArray();
+        const existingByKey = new Map(
+          existingEntries.map((e) => [e.normalized, e]),
         );
         const toAdd: VocabularyEntry[] = [];
-        for (const entry of backup.vocabulary) {
-          if (existing.has(entry.normalized)) {
+        const toEnrich: VocabularyEntry[] = [];
+        for (const raw of backup.vocabulary) {
+          const entry = normalizeBackupEntry(raw);
+          const ex = existingByKey.get(entry.normalized);
+          if (ex) {
             skipped += 1;
+            // Preserve the user's existing hints; only fill slots the local
+            // word is missing from the backup row.
+            const hints = mergeHints(ex, entry);
+            if (hints.hint1 !== ex.hint1 || hints.hint2 !== ex.hint2) {
+              toEnrich.push({ ...ex, ...hints });
+            }
           } else {
-            existing.add(entry.normalized);
+            existingByKey.set(entry.normalized, entry);
             toAdd.push(entry);
           }
         }
         if (toAdd.length) await db.vocabulary.bulkPut(toAdd);
+        if (toEnrich.length) await db.vocabulary.bulkPut(toEnrich);
         added = toAdd.length;
       }
       // A merge keeps the current app preferences; only a full replace adopts

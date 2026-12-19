@@ -26,6 +26,7 @@ const ALL_SUITES = [
   { file: 'scripts/quiz-smoke.ts', name: 'quiz engine' },
   { file: 'scripts/memory-smoke.ts', name: 'memory helper' },
   { file: 'scripts/e2e-smoke.ts', name: 'end-to-end (IndexedDB)' },
+  { file: 'scripts/hints-smoke.ts', name: 'two-hint system' },
   { file: 'scripts/ui-smoke.ts', name: 'UI render (jsdom)', external: ['jsdom'] },
 ];
 
