@@ -1,10 +1,17 @@
 import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { Trash2 } from 'lucide-react';
-import type { Article, VocabularyEntry } from '@/lib/types';
+import type { Article, Space, VocabularyEntry } from '@/lib/types';
 import { CATEGORIES } from '@/lib/categories';
 import { MAX_HINT_LENGTH, normalizeHints } from '@/lib/hints';
-import { deleteEntry, updateEntry } from '@/db/repositories';
+import {
+  BUILTIN_SPACE_IDS,
+  DEFAULT_SPACES,
+  flattenSpaceTree,
+  normalizeSpaceId,
+} from '@/lib/spaces';
+import { deleteEntry, listSpaces, updateEntry } from '@/db/repositories';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +38,7 @@ export function EditWordDialog({
   insights?: MemoryInsights | null;
 }) {
   const { t } = useTranslation();
+  const spaces = useLiveQuery(() => listSpaces(), []) ?? [];
   const [form, setForm] = useState<VocabularyEntry | null>(entry);
   const [examplesText, setExamplesText] = useState('');
   const [hint1Text, setHint1Text] = useState('');
@@ -44,6 +52,16 @@ export function EditWordDialog({
   }, [entry]);
 
   if (!form) return null;
+
+  function labelForSpace(space: Space): string {
+    return BUILTIN_SPACE_IDS.has(space.id)
+      ? t(`spaces.${space.id}`)
+      : space.name;
+  }
+
+  const spaceOptions = spaces.length
+    ? flattenSpaceTree(spaces)
+    : [{ space: DEFAULT_SPACES[0], depth: 0 }];
 
   const set = <K extends keyof VocabularyEntry>(
     key: K,
@@ -59,6 +77,7 @@ export function EditWordDialog({
       english: form.english.trim(),
       arabic: form.arabic.trim(),
       category: form.category,
+      spaceId: normalizeSpaceId(form.spaceId),
       notes: form.notes.trim(),
       examples: examplesText
         .split('\n')
@@ -130,6 +149,21 @@ export function EditWordDialog({
                 ))}
               </NativeSelect>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-space">{t('vocab.fieldSpace')}</Label>
+            <NativeSelect
+              id="edit-space"
+              value={normalizeSpaceId(form.spaceId)}
+              onChange={(e) => set('spaceId', e.target.value)}
+            >
+              {spaceOptions.map(({ space, depth }) => (
+                <option key={space.id} value={space.id}>
+                  {`${depth > 0 ? '— '.repeat(depth) : ''}${labelForSpace(space)}`}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
 
           <div className="space-y-1.5">

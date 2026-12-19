@@ -14,7 +14,7 @@ Open the app's URL in your phone browser, then:
 
 - **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**
 - **Android (Chrome):** tap **⋮** → **Install app** (or *Add to Home screen*)
-- **Android APK (offline install):** download `German-Vocab-Master-v1.0.0.apk`
+- **Android APK (offline install):** download `German-Vocab-Master-v1.2.0.apk`
   from [GitHub Releases](https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest),
   allow installation from unknown sources, and open it.
 
@@ -34,7 +34,28 @@ Tap **Import**. You have two ways in:
 **Upload file** — drop a `.txt`, `.md` or `.csv` file (including a full ChatGPT
 conversation export).
 
-Then press **Analyze**.
+### Choose a space
+
+Under **Space**, pick where the new words should land. Every library starts
+with a root **Base** space and sub-spaces **Verbs** and **Economics**. To make a
+new sub-space, type its name next to **Create space** — it is selected as the
+target immediately. Then press **Import inside this Space**; the preview also
+shows (and lets you change) the target space before you confirm.
+
+### Advanced settings — auto-sort
+
+Open **Advanced settings** to control **Auto-categorize on import**:
+
+- **On (default):** new words are sorted into topic categories using keyword
+  rules. This is a helpful heuristic, **not 100% accurate** — words the rules
+  cannot confidently match are sent to **Needs review** so you can choose their
+  category yourself.
+- **Off:** nothing is auto-sorted. Every imported word waits in **Needs review**
+  with an **Uncategorized** category, ready for manual sorting.
+
+In the preview, each word in **New** and **Needs review** has a category
+dropdown, so you can fix or assign a category right before importing. You can
+always change it later from the **Words** tab.
 
 ### What it understands
 
@@ -78,13 +99,16 @@ Before anything is saved you see three groups:
 | --- | --- |
 | **New** | Words that will be added |
 | **Merged** | Words you already have — existing entries get *enriched* with any new detail, never duplicated |
-| **Needs review** | Lines that might be vocabulary but were unclear |
+| **Needs review** | Lines that might be vocabulary but were unclear, or words without a confident category |
 
-“Needs review” exists so nothing is ever silently thrown away. Use the toggle to
-include or skip them, then confirm.
+“Needs review” exists so nothing is ever silently thrown away. Pick a category
+for any word that needs one (or leave it uncategorized), use the toggle to
+include or skip them, then confirm — the button names the target space, e.g.
+*Import 5 words into Verbs*.
 
 > **Tip:** importing the same file twice is safe. Everything lands in *Merged*
-> and your collection does not grow duplicates.
+> and your collection does not grow duplicates. Merging keeps the space and
+> hints you already assigned to that word.
 
 ---
 
@@ -182,14 +206,18 @@ first letter, or a short clue in your own words).
 ## 6. Finding and organising words
 
 **Words** tab → instant search across German, English, Arabic and category.
-Filter chips below the search box narrow by topic.
 
-Tap any word to edit it: fix the article, plural, meanings, examples, notes, or
-change its category. Tap the **★** to favourite it (favourites become their own
-practice pool).
+- **Space chips** (All spaces · Base · Verbs · Economics · your own spaces)
+  filter the list to one space. With a space selected, tap **Import into this
+  space** to jump straight to the importer with that space as the target.
+- **Category chips** below narrow the list by topic (within the selected space,
+  or across all spaces).
+- Tap any word to edit it: fix the article, plural, meanings, examples, notes,
+  change its **category**, or move it to another **space**. Tap the **★** to
+  favourite it (favourites become their own practice pool).
 
-Every word is auto-sorted into a topic — Food, Travel, Work, Medical, Housing
-and ~25 more.
+Every word can be auto-sorted into a topic — Food, Travel, Work, Medical,
+Housing and ~25 more — and you can override the category at any time.
 
 ---
 

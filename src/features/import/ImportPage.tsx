@@ -1,11 +1,29 @@
-import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { Check, FileText, Loader2, Sparkles, Upload } from 'lucide-react';
-import type { ImportPreview, ParsedCandidate } from '@/lib/types';
+import {
+  Check,
+  FileText,
+  FolderTree,
+  Loader2,
+  Plus,
+  Settings2,
+  Sparkles,
+  Upload,
+} from 'lucide-react';
+import type { ImportPreview, ParsedCandidate, Space } from '@/lib/types';
+import { CATEGORIES } from '@/lib/categories';
+import {
+  BUILTIN_SPACE_IDS,
+  DEFAULT_SPACES,
+  ROOT_SPACE_ID,
+  flattenSpaceTree,
+  normalizeSpaceName,
+} from '@/lib/spaces';
 import { db } from '@/db/database';
 import { buildPreview, detectSourceName } from '@/parsing/pipeline';
-import { commitImport } from '@/db/repositories';
+import { commitImport, createSpace, listSpaces } from '@/db/repositories';
 import { autoBackup } from '@/db/backup';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
@@ -15,16 +33,63 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { NativeSelect } from '@/components/ui/select-native';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/shared/empty-state';
 
 type Step = 'input' | 'preview' | 'done';
+type EditableBucket = 'fresh' | 'needsReview';
 
-function CandidateRow({ c, muted }: { c: ParsedCandidate; muted?: boolean }) {
+function SpaceSelect({
+  spaces,
+  value,
+  onChange,
+  labelForSpace,
+  id,
+  className,
+  ariaLabel,
+}: {
+  spaces: Space[];
+  value: string;
+  onChange: (id: string) => void;
+  labelForSpace: (space: Space) => string;
+  id?: string;
+  className?: string;
+  ariaLabel?: string;
+}) {
+  const flat = spaces.length
+    ? flattenSpaceTree(spaces)
+    : [{ space: DEFAULT_SPACES[0], depth: 0 }];
+  return (
+    <NativeSelect
+      id={id}
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={className}
+    >
+      {flat.map(({ space, depth }) => (
+        <option key={space.id} value={space.id}>
+          {`${depth > 0 ? '— '.repeat(depth) : ''}${labelForSpace(space)}`}
+        </option>
+      ))}
+    </NativeSelect>
+  );
+}
+
+function CandidateRow({
+  c,
+  muted,
+  onCategoryChange,
+}: {
+  c: ParsedCandidate;
+  muted?: boolean;
+  onCategoryChange?: (category: string) => void;
+}) {
   const { t } = useTranslation();
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border/60 py-2 last:border-0">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
           {c.article && <span className="text-muted-foreground">{c.article} </span>}
           {c.german}
@@ -33,9 +98,26 @@ function CandidateRow({ c, muted }: { c: ParsedCandidate; muted?: boolean }) {
           {[c.arabic, c.english].filter(Boolean).join(' · ') || '—'}
         </p>
       </div>
-      <Badge variant={muted ? 'muted' : 'secondary'} className="shrink-0">
-        {t(`category.${c.category}`)}
-      </Badge>
+      {onCategoryChange ? (
+        <div className="w-36 shrink-0">
+          <NativeSelect
+            aria-label={`${t('import.categoryLabel')} — ${c.german}`}
+            value={c.category}
+            onChange={(e) => onCategoryChange(e.target.value)}
+            className="h-8 rounded-lg px-2 pe-7 text-xs"
+          >
+            {CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {t(`category.${cat}`)}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+      ) : (
+        <Badge variant={muted ? 'muted' : 'secondary'} className="shrink-0">
+          {t(`category.${c.category}`)}
+        </Badge>
+      )}
     </div>
   );
 }
@@ -66,7 +148,16 @@ function Bucket({
 export function ImportPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const spaces = useLiveQuery(() => listSpaces(), []) ?? [];
+  const [spaceId, setSpaceId] = useState(
+    () => searchParams.get('space') || ROOT_SPACE_ID,
+  );
+  const [newSpaceName, setNewSpaceName] = useState('');
+  const [creatingSpace, setCreatingSpace] = useState(false);
+  const [autoCategorize, setAutoCategorize] = useState(true);
 
   const [step, setStep] = useState<Step>('input');
   const [text, setText] = useState('');
@@ -77,6 +168,27 @@ export function ImportPage() {
   const [result, setResult] = useState<{ added: number; merged: number } | null>(
     null,
   );
+
+  // If the selected space no longer exists once the list loads/changes, fall
+  // back to root. Only re-run when the space list changes: a newly created
+  // space is selected before the live query catches up, and must not be reset.
+  useEffect(() => {
+    if (spaces.length > 0 && !spaces.some((s) => s.id === spaceId)) {
+      setSpaceId(ROOT_SPACE_ID);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [spaces]);
+
+  function labelForSpace(space: Space): string {
+    return BUILTIN_SPACE_IDS.has(space.id)
+      ? t(`spaces.${space.id}`)
+      : space.name;
+  }
+
+  const selectedSpace = spaces.find((s) => s.id === spaceId);
+  const selectedSpaceName = selectedSpace
+    ? labelForSpace(selectedSpace)
+    : t('spaces.base');
 
   async function handleFile(file: File) {
     const content = await file.text();
@@ -89,13 +201,29 @@ export function ImportPage() {
     }
   }
 
+  async function handleCreateSpace() {
+    const clean = normalizeSpaceName(newSpaceName);
+    if (!clean || creatingSpace) return;
+    setCreatingSpace(true);
+    try {
+      const created = await createSpace(clean, ROOT_SPACE_ID);
+      setSpaceId(created.id);
+      setNewSpaceName('');
+    } finally {
+      setCreatingSpace(false);
+    }
+  }
+
   async function analyze() {
     if (!text.trim()) return;
     setAnalyzing(true);
     try {
       const existing = await db.vocabulary.toArray();
       const src = source.trim() || detectSourceName(text) || 'Import';
-      const result = buildPreview(text, existing, src);
+      const result = buildPreview(text, existing, src, undefined, {
+        autoCategorize,
+        spaceId,
+      });
       setPreview(result);
       setStep('preview');
     } finally {
@@ -110,10 +238,27 @@ export function ImportPage() {
       merges: preview.merges,
       needsReview: includeReview ? preview.needsReview : [],
       filename: preview.source,
+      spaceId,
     });
     setResult({ added: rec.added, merged: rec.merged });
     void autoBackup();
     setStep('done');
+  }
+
+  function updateCandidateCategory(
+    bucket: EditableBucket,
+    index: number,
+    category: string,
+  ) {
+    setPreview((p) => {
+      if (!p) return p;
+      const next = p[bucket].map((c, i) =>
+        i === index ? { ...c, category, categoryConfident: true } : c,
+      );
+      return bucket === 'fresh'
+        ? { ...p, fresh: next }
+        : { ...p, needsReview: next };
+    });
   }
 
   if (step === 'done' && result) {
@@ -130,6 +275,10 @@ export function ImportPage() {
               added: result.added,
               merged: result.merged,
             })}
+          </p>
+          <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+            <FolderTree className="size-4 text-primary" />
+            {t('import.committedSpace', { space: selectedSpaceName })}
           </p>
           <div className="mx-auto mt-6 flex max-w-xs flex-col gap-2">
             <Button size="lg" onClick={() => navigate('/study/new')}>
@@ -181,12 +330,40 @@ export function ImportPage() {
           />
         ) : (
           <>
+            <Card className="flex items-center justify-between gap-3 p-3">
+              <div className="flex min-w-0 items-center gap-2 text-sm">
+                <FolderTree className="size-4 shrink-0 text-primary" />
+                <Label htmlFor="preview-space" className="truncate">
+                  {t('import.targetSpace')}
+                </Label>
+              </div>
+              <div className="w-44 shrink-0">
+                <SpaceSelect
+                  id="preview-space"
+                  spaces={spaces}
+                  value={spaceId}
+                  onChange={setSpaceId}
+                  labelForSpace={labelForSpace}
+                  ariaLabel={t('import.targetSpace')}
+                  className="h-9 text-sm"
+                />
+              </div>
+            </Card>
+
             <Bucket
               title={t('import.newWords')}
               tone="success"
               items={preview.fresh}
               render={() =>
-                preview.fresh.map((c, i) => <CandidateRow key={i} c={c} />)
+                preview.fresh.map((c, i) => (
+                  <CandidateRow
+                    key={`${c.german}-${i}`}
+                    c={c}
+                    onCategoryChange={(category) =>
+                      updateCandidateCategory('fresh', i, category)
+                    }
+                  />
+                ))
               }
             />
             <Bucket
@@ -195,7 +372,7 @@ export function ImportPage() {
               items={preview.merges}
               render={() =>
                 preview.merges.map((m, i) => (
-                  <CandidateRow key={i} c={m.candidate} muted />
+                  <CandidateRow key={`${m.candidate.german}-${i}`} c={m.candidate} muted />
                 ))
               }
             />
@@ -212,15 +389,26 @@ export function ImportPage() {
                     aria-label={t('import.includeReview')}
                   />
                 </div>
-                <div className="max-h-56 overflow-y-auto">
+                <p className="mb-2 text-xs text-muted-foreground">
+                  {preview.autoCategorize === false
+                    ? t('import.autoCategorizeOffNote')
+                    : t('import.needsReviewHint')}
+                </p>
+                <div className="max-h-64 overflow-y-auto">
                   {preview.needsReview.map((c, i) => (
-                    <CandidateRow key={i} c={c} muted />
+                    <CandidateRow
+                      key={`${c.german}-${i}`}
+                      c={c}
+                      onCategoryChange={(category) =>
+                        updateCandidateCategory('needsReview', i, category)
+                      }
+                    />
                   ))}
                 </div>
               </Card>
             )}
 
-            <div className="sticky bottom-20 z-10">
+            <div className="sticky bottom-20 z-10 space-y-1.5">
               <Button
                 size="lg"
                 className="w-full shadow-lg"
@@ -228,11 +416,15 @@ export function ImportPage() {
                 onClick={() => void commit()}
               >
                 {preview.merges.length > 0
-                  ? t('import.commitMerged', {
+                  ? t('import.commitMergedToSpace', {
                       count: total,
                       merged: preview.merges.length,
+                      space: selectedSpaceName,
                     })
-                  : t('import.commit', { count: total })}
+                  : t('import.commitToSpace', {
+                      count: total,
+                      space: selectedSpaceName,
+                    })}
               </Button>
             </div>
           </>
@@ -314,17 +506,102 @@ export function ImportPage() {
         />
       </div>
 
+      <section className="space-y-2">
+        <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          {t('import.spaceSection')}
+        </h2>
+        <Card className="space-y-3 p-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="import-space" className="flex items-center gap-1.5">
+              <FolderTree className="size-4 text-primary" />
+              {t('import.targetSpace')}
+            </Label>
+            <SpaceSelect
+              id="import-space"
+              spaces={spaces}
+              value={spaceId}
+              onChange={setSpaceId}
+              labelForSpace={labelForSpace}
+              ariaLabel={t('import.targetSpace')}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t('import.spaceHint', { space: selectedSpaceName })}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Input
+              value={newSpaceName}
+              onChange={(e) => setNewSpaceName(e.target.value)}
+              placeholder={t('import.newSpacePlaceholder')}
+              aria-label={t('import.newSpacePlaceholder')}
+              maxLength={40}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleCreateSpace();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              disabled={!normalizeSpaceName(newSpaceName) || creatingSpace}
+              onClick={() => void handleCreateSpace()}
+            >
+              <Plus />
+              {t('import.createSpace')}
+            </Button>
+          </div>
+        </Card>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="flex items-center gap-1.5 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <Settings2 className="size-3.5" />
+          {t('import.advancedSettings')}
+        </h2>
+        <Card className="p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="auto-categorize" className="font-medium">
+                {t('import.autoCategorize')}
+              </Label>
+              <p className="text-sm text-muted-foreground">
+                {t('import.autoCategorizeHint')}
+              </p>
+            </div>
+            <Switch
+              id="auto-categorize"
+              checked={autoCategorize}
+              onCheckedChange={setAutoCategorize}
+              aria-label={t('import.autoCategorize')}
+            />
+          </div>
+          {!autoCategorize && (
+            <p className="mt-2 text-xs text-warning">
+              {t('import.autoCategorizeOffNote')}
+            </p>
+          )}
+        </Card>
+      </section>
+
       <p className="text-xs text-muted-foreground">{t('import.formatsHint')}</p>
 
-      <Button
-        size="lg"
-        className="w-full"
-        disabled={!text.trim() || analyzing}
-        onClick={() => void analyze()}
-      >
-        {analyzing ? <Loader2 className="animate-spin" /> : <Sparkles />}
-        {analyzing ? t('import.analyzing') : t('import.analyze')}
-      </Button>
+      <div className="space-y-1.5">
+        <Button
+          size="lg"
+          className="w-full"
+          disabled={!text.trim() || analyzing}
+          onClick={() => void analyze()}
+        >
+          {analyzing ? <Loader2 className="animate-spin" /> : <Sparkles />}
+          {analyzing ? t('import.analyzing') : t('import.importInsideSpace')}
+        </Button>
+        <p className="text-center text-xs text-muted-foreground">
+          {t('import.spaceHint', { space: selectedSpaceName })}
+        </p>
+      </div>
     </div>
   );
 }

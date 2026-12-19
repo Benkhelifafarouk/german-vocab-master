@@ -2,15 +2,21 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Library, Search, Star } from 'lucide-react';
-import type { VocabularyEntry } from '@/lib/types';
-import { searchVocabulary, toggleFavorite } from '@/db/repositories';
+import { FolderPlus, FolderTree, Library, Search, Star } from 'lucide-react';
+import type { Space, VocabularyEntry } from '@/lib/types';
+import {
+  BUILTIN_SPACE_IDS,
+  flattenSpaceTree,
+  normalizeSpaceId,
+} from '@/lib/spaces';
+import { listSpaces, searchVocabulary, toggleFavorite } from '@/db/repositories';
 import { PageHeader } from '@/components/shared/page-header';
 import { EmptyState } from '@/components/shared/empty-state';
 import { LevelBadge } from '@/components/shared/level-badge';
 import { TtsButton } from '@/components/shared/tts-button';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { EditWordDialog } from './EditWordDialog';
 import { buildMemoryContext, generateInsights } from '@/memory/mnemonic';
 import { cn } from '@/lib/utils';
@@ -18,9 +24,11 @@ import { cn } from '@/lib/utils';
 function WordRow({
   entry,
   onOpen,
+  spaceName,
 }: {
   entry: VocabularyEntry;
   onOpen: (e: VocabularyEntry) => void;
+  spaceName?: string;
 }) {
   return (
     <div
@@ -57,6 +65,11 @@ function WordRow({
           {[entry.arabic, entry.english].filter(Boolean).join(' · ') || '—'}
         </p>
       </div>
+      {spaceName && (
+        <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">
+          {spaceName}
+        </Badge>
+      )}
       <TtsButton
         text={`${entry.article ? entry.article + ' ' : ''}${entry.german}`}
         className="size-9"
@@ -71,16 +84,47 @@ export function VocabularyPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
+  const [spaceFilter, setSpaceFilter] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [editing, setEditing] = useState<VocabularyEntry | null>(null);
   const [open, setOpen] = useState(false);
+
+  const spaces = useLiveQuery(() => listSpaces(), []) ?? [];
+  const flatSpaces = useMemo(() => flattenSpaceTree(spaces), [spaces]);
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(query), 180);
     return () => clearTimeout(id);
   }, [query]);
 
-  const results = useLiveQuery(() => searchVocabulary(debounced), [debounced]);
+  const spaceIds = useMemo(
+    () => (spaceFilter ? [spaceFilter] : undefined),
+    [spaceFilter],
+  );
+  const results = useLiveQuery(
+    () => searchVocabulary(debounced, 300, spaceIds),
+    [debounced, spaceIds],
+  );
+
+  function labelForSpace(space: Space): string {
+    return BUILTIN_SPACE_IDS.has(space.id)
+      ? t(`spaces.${space.id}`)
+      : space.name;
+  }
+
+  const spaceNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const space of spaces) {
+      map.set(
+        space.id,
+        BUILTIN_SPACE_IDS.has(space.id)
+          ? t(`spaces.${space.id}`)
+          : space.name,
+      );
+    }
+    return map;
+    // `t` changes identity when the interface language changes.
+  }, [spaces, t]);
 
   const categoriesPresent = useMemo(() => {
     const set = new Set<string>();
@@ -106,7 +150,7 @@ export function VocabularyPage() {
     setOpen(true);
   };
 
-  if (results && results.length === 0 && !debounced) {
+  if (results && results.length === 0 && !debounced && !spaceFilter) {
     return (
       <div>
         <PageHeader title={t('vocab.title')} onBack={() => navigate('/')} />
@@ -124,12 +168,29 @@ export function VocabularyPage() {
     );
   }
 
+  const selectedSpace = spaces.find((s) => s.id === spaceFilter);
+
   return (
     <div>
       <PageHeader
         title={t('vocab.title')}
         subtitle={t('vocab.resultCount', { count: filtered.length })}
         onBack={() => navigate('/')}
+        right={
+          spaceFilter ? (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={t('vocab.importIntoSpace')}
+              onClick={() =>
+                navigate(`/import?space=${encodeURIComponent(spaceFilter)}`)
+              }
+            >
+              <FolderPlus className="size-4" />
+              <span className="hidden sm:inline">{t('vocab.importIntoSpace')}</span>
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="relative mb-3">
@@ -141,6 +202,31 @@ export function VocabularyPage() {
           className="ps-10"
         />
       </div>
+
+      {flatSpaces.length > 0 && (
+        <div className="no-scrollbar mb-2 flex gap-2 overflow-x-auto pb-1">
+          <FilterChip
+            active={spaceFilter === null}
+            label={t('spaces.all')}
+            icon
+            onClick={() => {
+              setSpaceFilter(null);
+              setCategory(null);
+            }}
+          />
+          {flatSpaces.map(({ space, depth }) => (
+            <FilterChip
+              key={space.id}
+              active={spaceFilter === space.id}
+              label={`${depth > 0 ? '— '.repeat(depth) : ''}${labelForSpace(space)}`}
+              onClick={() => {
+                setSpaceFilter(space.id);
+                setCategory(null);
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       {categoriesPresent.length > 1 && (
         <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto pb-1">
@@ -161,13 +247,44 @@ export function VocabularyPage() {
       )}
 
       {filtered.length === 0 ? (
-        <p className="py-12 text-center text-sm text-muted-foreground">
-          {t('vocab.noResults', { query: debounced })}
-        </p>
+        spaceFilter && !debounced ? (
+          <EmptyState
+            icon={FolderTree}
+            title={t('vocab.spaceEmpty')}
+            description={
+              selectedSpace
+                ? t('import.spaceHint', { space: labelForSpace(selectedSpace) })
+                : undefined
+            }
+            action={
+              <Button
+                onClick={() =>
+                  navigate(`/import?space=${encodeURIComponent(spaceFilter)}`)
+                }
+              >
+                <FolderPlus className="size-4" />
+                {t('vocab.importIntoSpace')}
+              </Button>
+            }
+          />
+        ) : (
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            {t('vocab.noResults', { query: debounced })}
+          </p>
+        )
       ) : (
         <div className="space-y-1 lg:grid lg:grid-cols-2 lg:gap-x-4 lg:space-y-0">
           {filtered.map((e) => (
-            <WordRow key={e.id} entry={e} onOpen={openEntry} />
+            <WordRow
+              key={e.id}
+              entry={e}
+              onOpen={openEntry}
+              spaceName={
+                spaceFilter === null
+                  ? spaceNames.get(normalizeSpaceId(e.spaceId))
+                  : undefined
+              }
+            />
           ))}
         </div>
       )}
@@ -186,22 +303,25 @@ function FilterChip({
   active,
   label,
   onClick,
+  icon,
 }: {
   active: boolean;
   label: string;
   onClick: () => void;
+  icon?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        'shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
+        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors',
         active
           ? 'bg-primary text-primary-foreground'
           : 'bg-secondary text-secondary-foreground hover:bg-secondary/70',
       )}
     >
+      {icon && <FolderTree className="size-3.5" />}
       {label}
     </button>
   );

@@ -22,6 +22,18 @@ export type MemoryLevel = 'new' | 'learning' | 'review' | 'mastered';
 
 export type Difficulty = 'easy' | 'medium' | 'hard';
 
+/**
+ * A space/group used to organize vocabulary hierarchically. The root space
+ * (`base`) holds top-level words and sub-spaces such as `verbs` or
+ * `economics` via `parentId`.
+ */
+export interface Space {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: number;
+}
+
 export interface VerbForms {
   praesens?: string;
   praeteritum?: string;
@@ -43,6 +55,8 @@ export interface VocabularyEntry {
   english: string;
   examples: string[];
   category: string;
+  /** Space/group this word belongs to. Legacy rows default to the root `base` space. */
+  spaceId?: string;
   difficulty: Difficulty;
   notes: string;
   /** Optional user hints revealed progressively during review (max 2). */
@@ -154,6 +168,8 @@ export interface ImportRecord {
   added: number;
   merged: number;
   needsReview: number;
+  /** Target space of the import (absent on records created before v1.2.0). */
+  spaceId?: string;
 }
 
 /** A vocabulary candidate produced by the import pipeline before commit. */
@@ -167,6 +183,8 @@ export interface ParsedCandidate {
   english: string;
   examples: string[];
   category: string;
+  /** True when a keyword rule confidently matched; false for POS/unknown fallback. */
+  categoryConfident?: boolean;
   /** Optional hints carried by a parsed/imported candidate (max 2). */
   hint1?: string;
   hint2?: string;
@@ -181,6 +199,10 @@ export interface ImportPreview {
   merges: Array<{ candidate: ParsedCandidate; existing: VocabularyEntry }>;
   needsReview: ParsedCandidate[];
   source: string;
+  /** Target space chosen for this import (defaults to the root space). */
+  spaceId?: string;
+  /** Whether automatic categorization was enabled for this preview. */
+  autoCategorize?: boolean;
 }
 
 /** Full database snapshot used for backup export / import. */
@@ -193,4 +215,6 @@ export interface DatabaseBackup {
   sessions: StudySession[];
   settings: Settings | null;
   imports: ImportRecord[];
+  /** Spaces hierarchy. Optional so backups created before v1.2.0 still restore. */
+  spaces?: Space[];
 }

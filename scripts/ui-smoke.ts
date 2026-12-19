@@ -62,6 +62,7 @@ async function main() {
   const { db } = await import('@/db/database');
   const { commitImport, updateHints } = await import('@/db/repositories');
   const { buildPreview } = await import('@/parsing/pipeline');
+  const { DEFAULT_SPACES } = await import('@/lib/spaces');
   const App = (await import('@/app/App')).default;
   const { useAppStore } = await import('@/app/store');
 
@@ -215,6 +216,103 @@ async function main() {
   await waitForText(/starts with H/i, 'revealed hint 2');
   assert('second click reveals hint 2', has(/starts with H/i));
   assert('no reveal buttons remain after hint 2', !has(/Show Hint 1/i) && !has(/Show Hint 2/i));
+  cleanup();
+
+  console.log('\n--- 9. import: advanced settings, new space, auto-sort + category review ---');
+  await db.open();
+  await Promise.all([
+    db.vocabulary.clear(),
+    db.settings.clear(),
+    db.sessions.clear(),
+    db.reviewLogs.clear(),
+    db.imports.clear(),
+    db.spaces.clear(),
+  ]);
+  await db.spaces.bulkAdd(DEFAULT_SPACES);
+  useAppStore.setState({ ready: false, settings: null, storageError: null });
+  await useAppStore.getState().load();
+  await useAppStore.getState().update({ uiLanguage: 'en' });
+
+  dom.window.location.hash = '#/import';
+  render(React.createElement(App));
+  await waitForText(/Advanced settings/i, 'advanced settings');
+  assert('advanced settings section renders in import', has(/Advanced settings/i));
+  assert('auto-categorize toggle renders', has(/Auto-categorize on import/i));
+  assert('honest auto-sort note is shown', has(/not 100% accurate/i));
+  assert('import inside this Space button renders', has(/Import inside this Space/i));
+
+  const autoSwitch = screen.getByRole('switch', { name: /Auto-categorize on import/i });
+  assert('auto-sort is enabled by default', autoSwitch.getAttribute('aria-checked') === 'true');
+  fireEvent.click(autoSwitch);
+  await waitForText(/Auto-sort is off/i, 'auto-sort off note');
+  assert('toggling auto-sort off shows the manual-sort note', has(/Auto-sort is off/i));
+  assert('toggle reflects the off state', autoSwitch.getAttribute('aria-checked') === 'false');
+  fireEvent.click(autoSwitch);
+  await waitFor(() => {
+    if (autoSwitch.getAttribute('aria-checked') !== 'true') throw new Error('switch still off');
+  });
+  assert('toggling auto-sort back on works', autoSwitch.getAttribute('aria-checked') === 'true');
+
+  fireEvent.change(screen.getByPlaceholderText(/New space name/i), {
+    target: { value: 'Economics 101' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Create space/i }));
+  await waitFor(() => {
+    const select = screen.getByLabelText('Target space') as HTMLSelectElement;
+    if (select.value !== 'economics-101') throw new Error(`space select value is ${select.value}`);
+  });
+  assert('creating a new space selects it as target', (await db.spaces.get('economics-101'))?.name === 'Economics 101');
+
+  fireEvent.change(
+    screen.getByPlaceholderText(/Paste your ChatGPT conversation/i),
+    {
+      target: {
+        value: 'der Kellner — waiter — النادل\ngenug — enough — كفاية',
+      },
+    },
+  );
+  fireEvent.click(screen.getByRole('button', { name: /Import inside this Space/i }));
+  await waitForText(/Import preview/i, 'import preview');
+  await waitForText(/Needs review/i, 'needs review bucket');
+  assert('preview lists the matched word', has(/Kellner/i));
+  assert('preview lists the unmatched word in Needs review', has(/genug/i));
+  assert('preview shows the chosen target space', has(/Economics 101/i));
+  assert('preview commit button names the space', has(/Import 2 words into Economics 101/i));
+
+  fireEvent.change(screen.getByLabelText(/Category — genug/i), {
+    target: { value: 'food' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: /Import 2 words into Economics 101/i }));
+  await waitForText(/Imported!/i, 'import done');
+  await waitForText(/Saved in space: Economics 101/i, 'saved space note');
+  assert('done screen confirms the target space', has(/Saved in space: Economics 101/i));
+
+  const uiKellner = (await db.vocabulary.where('normalized').equals('kellner').first())!;
+  const uiGenug = (await db.vocabulary.where('normalized').equals('genug').first())!;
+  assert('UI import stored words in the chosen space', uiKellner.spaceId === 'economics-101' && uiGenug.spaceId === 'economics-101');
+  assert('auto-sort categorized the matched word', uiKellner.category === 'restaurant');
+  assert('category chosen in preview is saved', uiGenug.category === 'food');
+  cleanup();
+
+  console.log('\n--- 10. vocabulary: filter/review by space and category ---');
+  dom.window.location.hash = '#/vocabulary';
+  render(React.createElement(App));
+  await waitForText(/All spaces/i, 'space filter chips');
+  assert('space filter chips render', has(/All spaces/i) && has(/Economics 101/i));
+  fireEvent.click(screen.getByRole('button', { name: '— Economics 101' }));
+  await waitForText(/2 words/i, 'space-filtered count');
+  assert('filtering by space shows its words', has(/Kellner/i) && has(/genug/i));
+  assert('space-filtered view offers import into this space', has(/Import into this space/i));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Food' }));
+  await waitForText(/1 words/i, 'category-filtered count');
+  assert('filtering by category narrows the space', has(/genug/i) && !has(/Kellner/i));
+
+  fireEvent.click(screen.getByRole('button', { name: /All spaces/i }));
+  await waitForText(/2 words/i, 'all-spaces count');
+  fireEvent.click(screen.getByRole('button', { name: 'Restaurant' }));
+  await waitForText(/1 words/i, 'restaurant count');
+  assert('category filter works across spaces', has(/Kellner/i) && !has(/genug/i));
   cleanup();
 
   console.log(`\n${failures === 0 ? 'ALL PASSED ✅' : failures + ' FAILED ❌'}`);

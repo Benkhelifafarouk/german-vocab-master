@@ -10,6 +10,7 @@ import type {
   VocabularyEntry,
 } from '@/lib/types';
 import { hasArabic, hasLatin, normalizeGerman } from '@/lib/utils';
+import { normalizeSpaceId } from '@/lib/spaces';
 import {
   buildCandidate,
   isGermanSentence,
@@ -85,14 +86,30 @@ function isCsvHeader(segments: string[]): boolean {
   return HEADER_WORDS.test(segments.join(' '));
 }
 
+export interface PipelineOptions {
+  /**
+   * Auto-sort new words into categories using keyword rules (default true).
+   * When false every candidate stays uncategorized for manual sorting.
+   */
+  autoCategorize?: boolean;
+  /** Target space recorded on the preview and applied on commit. */
+  spaceId?: string;
+}
+
 /** Parse raw text into candidate words (before dedup / DB comparison). */
-export function extractFromText(text: string, _source: string): ParsedCandidate[] {
+export function extractFromText(
+  text: string,
+  _source: string,
+  options: { autoCategorize?: boolean } = {},
+): ParsedCandidate[] {
+  const autoCategorize = options.autoCategorize !== false;
+  const extractOptions = { autoCategorize };
   const delimiter = detectCsvDelimiter(text);
   const lines = text.split(/\r?\n/);
 
   // Pass 1 — ChatGPT column-flattened tables (the richest source in real
   // exports). Lines they consume are skipped by the line-based pass below.
-  const table = scanColumnTables(lines);
+  const table = scanColumnTables(lines, extractOptions);
   const candidates: ParsedCandidate[] = [...table.candidates];
   let last: ParsedCandidate | null = null;
 
@@ -168,7 +185,7 @@ export function extractFromText(text: string, _source: string): ParsedCandidate[
     }
 
     if (segments.length >= 2) {
-      const cand = buildCandidate(segments, line);
+      const cand = buildCandidate(segments, line, extractOptions);
       if (cand) {
         candidates.push(cand);
         last = cand;
@@ -183,7 +200,7 @@ export function extractFromText(text: string, _source: string): ParsedCandidate[
       continue;
     }
     if (looksGerman(line) && line.split(/\s+/).length <= 3 && !isDrillForm(line)) {
-      const cand = buildCandidate([line], line);
+      const cand = buildCandidate([line], line, extractOptions);
       if (cand) {
         candidates.push(cand);
         last = cand;
@@ -206,17 +223,22 @@ export function dedupeCandidates(cands: ParsedCandidate[]): ParsedCandidate[] {
 }
 
 /**
- * Full preview: New (confident + not in DB), Merged (already in DB), and
- * Needs-review (parsed but low confidence). `minConfidence` is the cutoff for
- * auto-accepting a new word.
+ * Full preview: New (confident + categorized + not in DB), Merged (already in
+ * DB), and Needs-review (low confidence, or uncategorized/uncertain when
+ * auto-sorting is on — auto-sort is a heuristic, not a guarantee). When
+ * auto-sorting is off, every new word waits in Needs-review so categories can
+ * be assigned manually before committing.
  */
 export function buildPreview(
   text: string,
   existing: VocabularyEntry[],
   source: string,
   minConfidence = 0.6,
+  options: PipelineOptions = {},
 ): ImportPreview {
-  const deduped = dedupeCandidates(extractFromText(text, source));
+  const autoCategorize = options.autoCategorize !== false;
+  const spaceId = normalizeSpaceId(options.spaceId);
+  const deduped = dedupeCandidates(extractFromText(text, source, { autoCategorize }));
   const byKey = new Map(existing.map((e) => [e.normalized, e]));
 
   const fresh: ParsedCandidate[] = [];
@@ -228,13 +250,16 @@ export function buildPreview(
     const ex = byKey.get(key);
     if (ex) {
       merges.push({ candidate: c, existing: ex });
-    } else if (c.confidence >= minConfidence) {
-      fresh.push(c);
-    } else {
+      continue;
+    }
+    const uncertainCategory = !autoCategorize || c.category === 'unknown';
+    if (c.confidence < minConfidence || uncertainCategory) {
       needsReview.push(c);
+    } else {
+      fresh.push(c);
     }
   }
-  return { fresh, merges, needsReview, source };
+  return { fresh, merges, needsReview, source, spaceId, autoCategorize };
 }
 
 export { applyCandidateToEntry, detectSourceName };

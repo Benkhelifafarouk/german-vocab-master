@@ -269,7 +269,7 @@ export function SettingsPage() {
       <Section title={t('settings.about')}>
         <div className="p-4 text-sm text-muted-foreground">
           {t('settings.aboutText')}
-          <p className="mt-2 text-xs">v1.0.0 · {t('settings.installDesc')}</p>
+          <p className="mt-2 text-xs">v1.2.0 · {t('settings.installDesc')}</p>
         </div>
       </Section>
     </div>

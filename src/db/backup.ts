@@ -5,23 +5,33 @@
  */
 import { Capacitor } from '@capacitor/core';
 import { db } from './database';
-import type { DatabaseBackup, VocabularyEntry } from '@/lib/types';
+import type { DatabaseBackup, Space, VocabularyEntry } from '@/lib/types';
 import { dayKey } from '@/lib/utils';
 import { mergeHints, normalizeHints } from '@/lib/hints';
+import {
+  DEFAULT_SPACES,
+  ROOT_SPACE_ID,
+  mergeSpaceLists,
+  normalizeSpaceId,
+  normalizeSpaces,
+} from '@/lib/spaces';
+import { ensureDefaultSpaces } from './repositories';
 
-const BACKUP_VERSION = 1;
+const BACKUP_VERSION = 2;
 const LS_KEY = 'gvm:autobackup';
 const LS_MAX_BYTES = 4_000_000;
 const AUTO_BACKUP_LIMIT = 5000;
 
 export async function exportBackup(): Promise<DatabaseBackup> {
-  const [vocabulary, reviewLogs, sessions, imports, settings] =
+  await ensureDefaultSpaces();
+  const [vocabulary, reviewLogs, sessions, imports, settings, spaces] =
     await Promise.all([
       db.vocabulary.toArray(),
       db.reviewLogs.toArray(),
       db.sessions.toArray(),
       db.imports.toArray(),
       db.settings.get('app'),
+      db.spaces.toArray(),
     ]);
   return {
     app: 'german-vocabulary-master',
@@ -32,6 +42,7 @@ export async function exportBackup(): Promise<DatabaseBackup> {
     sessions,
     settings: settings ?? null,
     imports,
+    spaces,
   };
 }
 
@@ -82,9 +93,21 @@ export async function downloadBackup(): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
-/** Normalise one backup row: legacy rows without hints stay valid. */
+/**
+ * Normalise one backup row: legacy rows without hints or a space stay valid
+ * (hints are trimmed/compacted, missing spaces fall back to the root space).
+ */
 function normalizeBackupEntry(entry: VocabularyEntry): VocabularyEntry {
-  return { ...entry, ...normalizeHints(entry.hint1, entry.hint2) };
+  return {
+    ...entry,
+    ...normalizeHints(entry.hint1, entry.hint2),
+    spaceId: normalizeSpaceId(entry.spaceId),
+  };
+}
+
+/** Spaces that must exist after restoring a backup (defaults always present). */
+function resolvedBackupSpaces(backup: DatabaseBackup): Space[] {
+  return mergeSpaceLists(DEFAULT_SPACES, normalizeSpaces(backup.spaces));
 }
 
 export function parseBackup(text: string): DatabaseBackup {
@@ -95,6 +118,7 @@ export function parseBackup(text: string): DatabaseBackup {
   return {
     ...data,
     vocabulary: data.vocabulary.map(normalizeBackupEntry),
+    spaces: normalizeSpaces(data.spaces),
   };
 }
 
@@ -113,26 +137,51 @@ export async function importBackup(
 
   await db.transaction(
     'rw',
-    db.vocabulary,
-    db.reviewLogs,
-    db.sessions,
-    db.imports,
-    db.settings,
+    [
+      db.vocabulary,
+      db.reviewLogs,
+      db.sessions,
+      db.imports,
+      db.settings,
+      db.spaces,
+    ],
     async () => {
+      const backupSpaces = resolvedBackupSpaces(backup);
+      const validSpaceIds = new Set(backupSpaces.map((s) => s.id));
+      const normalizeForRestore = (entry: VocabularyEntry): VocabularyEntry => {
+        const normalized = normalizeBackupEntry(entry);
+        return validSpaceIds.has(normalizeSpaceId(normalized.spaceId))
+          ? normalized
+          : { ...normalized, spaceId: ROOT_SPACE_ID };
+      };
+
       if (mode === 'replace') {
         await Promise.all([
           db.vocabulary.clear(),
           db.reviewLogs.clear(),
           db.sessions.clear(),
           db.imports.clear(),
+          db.spaces.clear(),
         ]);
-        const vocabulary = backup.vocabulary.map(normalizeBackupEntry);
+        await db.spaces.bulkPut(backupSpaces);
+        const vocabulary = backup.vocabulary.map(normalizeForRestore);
         await db.vocabulary.bulkPut(vocabulary);
         await db.reviewLogs.bulkPut(backup.reviewLogs ?? []);
         await db.sessions.bulkPut(backup.sessions ?? []);
         await db.imports.bulkPut(backup.imports ?? []);
         added = vocabulary.length;
       } else {
+        const existingSpaces = await db.spaces.toArray();
+        const existingSpaceIds = new Set(existingSpaces.map((s) => s.id));
+        const missingSpaces = backupSpaces.filter(
+          (s) => !existingSpaceIds.has(s.id),
+        );
+        if (missingSpaces.length) await db.spaces.bulkPut(missingSpaces);
+        const allSpaceIds = new Set([
+          ...existingSpaceIds,
+          ...backupSpaces.map((s) => s.id),
+        ]);
+
         const existingEntries = await db.vocabulary.toArray();
         const existingByKey = new Map(
           existingEntries.map((e) => [e.normalized, e]),
@@ -140,7 +189,10 @@ export async function importBackup(
         const toAdd: VocabularyEntry[] = [];
         const toEnrich: VocabularyEntry[] = [];
         for (const raw of backup.vocabulary) {
-          const entry = normalizeBackupEntry(raw);
+          const entry = normalizeForRestore(raw);
+          if (!allSpaceIds.has(normalizeSpaceId(entry.spaceId))) {
+            entry.spaceId = ROOT_SPACE_ID;
+          }
           const ex = existingByKey.get(entry.normalized);
           if (ex) {
             skipped += 1;

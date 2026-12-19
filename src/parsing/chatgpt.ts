@@ -19,7 +19,12 @@
  */
 import type { Article, ParsedCandidate, PartOfSpeech, VerbForms } from '@/lib/types';
 import { hasArabic, hasLatin } from '@/lib/utils';
-import { categorize } from './categorizer';
+import { categorizeDetailed } from './categorizer';
+
+export interface TableScanOptions {
+  /** When false, skip keyword categorization and leave words uncategorized. */
+  autoCategorize?: boolean;
+}
 
 export type ColumnRole =
   | 'german'
@@ -180,7 +185,9 @@ function detectTable(lines: string[], i: number): TableSpec | null {
 function buildFromRow(
   cells: string[],
   roles: ColumnRole[],
+  options: TableScanOptions = {},
 ): ParsedCandidate | null {
+  const autoCategorize = options.autoCategorize !== false;
   let german = '';
   let article: Article = null;
   let plural: string | null = null;
@@ -247,6 +254,10 @@ function buildFromRow(
   if (english) confidence += 0.1;
   if (plural) confidence += 0.05;
 
+  const cat = autoCategorize
+    ? categorizeDetailed(german, english, pos)
+    : { category: 'unknown', confident: false, score: 0 };
+
   return {
     german,
     article,
@@ -256,7 +267,8 @@ function buildFromRow(
     arabic,
     english,
     examples,
-    category: categorize(german, english, pos),
+    category: cat.category,
+    categoryConfident: autoCategorize && cat.confident,
     confidence: Math.min(1, confidence),
     raw: cells.join(' | '),
   };
@@ -273,7 +285,10 @@ export interface TableScanResult {
  * non-empty lines after the header run, chunked by the column count; the table
  * ends at a blank line, an export marker, or a row that fails validation.
  */
-export function scanColumnTables(lines: string[]): TableScanResult {
+export function scanColumnTables(
+  lines: string[],
+  options: TableScanOptions = {},
+): TableScanResult {
   const candidates: ParsedCandidate[] = [];
   const consumed = new Set<number>();
 
@@ -314,7 +329,7 @@ export function scanColumnTables(lines: string[]): TableScanResult {
     for (let r = 0; r + k <= body.length; r += k) {
       const idxs = body.slice(r, r + k);
       const cells = idxs.map((x) => lines[x].trim());
-      const cand = buildFromRow(cells, spec.roles);
+      const cand = buildFromRow(cells, spec.roles, options);
       if (!cand) break; // cadence broken — stop consuming this table
       candidates.push(cand);
       idxs.forEach((x) => consumed.add(x));

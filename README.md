@@ -26,7 +26,9 @@ memory science of Anki with the simplicity of a single-purpose app.
 | **Extraction** | Word, article, plural, verb forms, Arabic + English meanings, examples — chat noise ignored |
 | **Never loses words** | Ambiguous lines go to a *Needs review* bucket instead of being dropped |
 | **Deduplication** | Re-importing merges and enriches; it never creates duplicates |
-| **Categories** | 30 topics assigned automatically, editable per word |
+| **Spaces** | Root `base` space with sub-spaces (`verbs`, `economics`), create new spaces, import inside a chosen space, filter/review by space |
+| **Auto-sort toggle** | *Advanced settings → Auto-categorize on import* (keyword rules, not 100% accurate — uncertain/unmatched words go to *Needs review* for manual sorting) |
+| **Categories** | 30 topics assignable automatically, editable per word — in the import preview and later |
 | **Spaced repetition** | SM-2 with Anki-style learning steps; forgotten words get top priority |
 | **Today's Review** | One tap, no configuration |
 | **Quiz modes** | Active recall · flashcards · typing · multiple choice · mixed |
@@ -39,7 +41,7 @@ memory science of Anki with the simplicity of a single-purpose app.
 | **Favorites** | Star any word; practise favourites as their own pool |
 | **Offline PWA** | Installable, fully functional with no connection |
 | **Android app** | Capacitor 7 wrapper → installable APK published on GitHub Releases |
-| **Backup** | JSON export / import + automatic local snapshots |
+| **Backup** | JSON export / import + automatic local snapshots — hints and spaces included, backward-compatible with older backups |
 | **Languages** | English · Deutsch · العربية (RTL) · Français |
 | **Responsive** | Phone tab bar; desktop navigation rail and multi-column layouts |
 
@@ -105,7 +107,7 @@ Framework preset “Vite”. No extra configuration.
 
 The same React/Vite app is packaged as a native Android application with
 **Capacitor 7**. All web assets are bundled inside the APK, so vocabulary,
-SM-2 review, quizzes, memory helper, two-hint recall, RTL languages, and JSON
+SM-2 review, quizzes, memory helper, two-hint recall, spaces, RTL languages, and JSON
 backup/restore work **fully offline**.
 
 - **App name:** German Vocab Master
@@ -117,7 +119,7 @@ backup/restore work **fully offline**.
 
 Grab the latest installable APK from
 **[GitHub Releases](https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest)**
-(`German-Vocab-Master-v1.1.0.apk`). On your phone, allow installation from
+(`German-Vocab-Master-v1.2.0.apk`). On your phone, allow installation from
 unknown sources when prompted, then open the app.
 
 ### Build locally
@@ -138,12 +140,12 @@ manual **workflow_dispatch**, then publishes a GitHub Release with the APK and
 its SHA-256 checksum attached.
 
 ```bash
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 Or run the workflow manually from the **Actions** tab and supply a tag (for
-example `v1.1.0`); the tag is created if it does not exist yet.
+example `v1.2.0`); the tag is created if it does not exist yet.
 
 ### Signing
 
@@ -195,7 +197,7 @@ src/
   parsing/     parsers, extractor, ChatGPT tables, categoriser, dedup/merge
   memory/      gender rules, compounds, antonyms, pitfalls, orchestrator
   i18n/        de · ar · en · fr
-  lib/         types, utils, stats, tts, categories
+  lib/         types, utils, stats, tts, categories, hints, spaces
   styles/      design tokens + globals
 scripts/       test suites, the test runner and mobile asset/APK helpers
 test-fixtures/ real ChatGPT exports used by the tests
@@ -205,9 +207,12 @@ capacitor.config.ts  app id, name and web directory for the native shell
 
 ### Data model
 
-`vocabulary` (indexed on `normalized`, `category`, `dueDate`, `memoryLevel`,
-`importedDate`, `wrongCount`) · `reviewLogs` · `sessions` · `settings` ·
-`imports`. Backups round-trip all five.
+`vocabulary` (indexed on `normalized`, `category`, `spaceId`, `dueDate`,
+`memoryLevel`, `importedDate`, `wrongCount`) · `reviewLogs` · `sessions` ·
+`settings` · `imports` · `spaces`. Backups round-trip all six, and older
+backups without `spaces`/`spaceId`/hints still restore (words land in `base`).
+The Dexie v1 → v2 migration adds the `spaces` table and assigns existing rows
+to the root `base` space in place, preserving every word, hint and SRS value.
 
 ### Spaced repetition
 
@@ -225,7 +230,7 @@ ordered: lapsed → most overdue → new (capped by your daily limits).
 npm test
 ```
 
-Five suites, no test framework — just esbuild + Node:
+Seven suites, no test framework — just esbuild + Node:
 
 | Suite | Covers |
 | --- | --- |
@@ -233,7 +238,9 @@ Five suites, no test framework — just esbuild + Node:
 | `quiz-smoke.ts` | Answer grading, directions, distractor generation |
 | `memory-smoke.ts` | Gender rules, compounds, antonyms, pitfalls, performance |
 | `e2e-smoke.ts` | Full journey against a **real IndexedDB**: import → merge → review → SRS → quiz → search → stats → backup/restore |
-| `ui-smoke.ts` | Renders the **real React app** in jsdom: all four languages, RTL, responsive shell, graceful failure when storage is blocked |
+| `hints-smoke.ts` | Two-hint sanitising, progressive reveal, merge/backup compatibility, locale parity |
+| `spaces-smoke.ts` | Space hierarchy, v1 → v2 migration, space-scoped import, auto-sort toggle + Needs review routing, manual category review, backup/restore with spaces, unchanged hints |
+| `ui-smoke.ts` | Renders the **real React app** in jsdom: all four languages, RTL, responsive shell, hint reveal, import advanced settings + new-space import, vocabulary filtering by space/category, graceful failure when storage is blocked |
 
 The two fixtures in `test-fixtures/` are genuine ChatGPT conversation exports,
 so parser changes are validated against real-world input rather than idealised

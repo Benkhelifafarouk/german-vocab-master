@@ -6,7 +6,12 @@
  */
 import type { Article, ParsedCandidate, PartOfSpeech, VerbForms } from '@/lib/types';
 import { hasArabic, hasLatin } from '@/lib/utils';
-import { categorize } from './categorizer';
+import { categorizeDetailed } from './categorizer';
+
+export interface ExtractOptions {
+  /** When false, skip keyword categorization and leave words uncategorized. */
+  autoCategorize?: boolean;
+}
 
 const GERMAN_CHARS = /[äöüßÄÖÜ]/;
 const TERMINAL = /[.!?…]\s*$/;
@@ -152,7 +157,9 @@ function classifyPos(
 export function buildCandidate(
   segments: string[],
   raw: string,
+  options: ExtractOptions = {},
 ): ParsedCandidate | null {
+  const autoCategorize = options.autoCategorize !== false;
   const segs = segments.map(stripAll).filter(Boolean);
   if (segs.length === 0) return null;
 
@@ -200,7 +207,10 @@ export function buildCandidate(
   const english = englishSegs.join('; ').replace(/^to\s+/i, 'to ').trim();
   const arabic = arabicSegs.join('، ').trim();
   const pos = classifyPos(article, word, english, verbForms);
-  const category = categorize(word, english, pos);
+  const cat = autoCategorize
+    ? categorizeDetailed(word, english, pos)
+    : { category: 'unknown', confident: false, score: 0 };
+  const category = cat.category;
 
   const confidence = scoreConfidence({
     article,
@@ -221,6 +231,7 @@ export function buildCandidate(
     english,
     examples: exampleSegs,
     category,
+    categoryConfident: autoCategorize && cat.confident,
     confidence,
     raw,
   };

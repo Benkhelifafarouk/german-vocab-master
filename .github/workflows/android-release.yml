@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to create or update (for example v1.1.0)'
+        description: 'Release tag to create or update (for example v1.2.0)'
         required: true
-        default: 'v1.1.0'
+        default: 'v1.2.0'
       prerelease:
         description: 'Mark this release as a pre-release'
         required: false
@@ -120,10 +120,12 @@ jobs:
 
             ### What's included
             - Offline vocabulary library with 30 auto-assigned categories, *Needs review* bucket and dedup/merge importer (TXT / Markdown / CSV / paste / ChatGPT exports)
+            - **Spaces & hierarchy**: a root `base` space with sub-spaces (`verbs`, `economics`), creating new spaces, importing directly inside a chosen space, and filtering/reviewing vocabulary by space or category
+            - **Import Advanced Settings**: an *Auto-categorize on import* toggle — keyword-based sorting that makes no 100% accuracy claim, routes uncertain/unmatched words to *Needs review*, and lets you pick categories manually in the preview or later
             - SM-2 spaced repetition with Anki-style learning steps, Today's Review, quiz modes (active recall, flashcards, typing, multiple choice, mixed), directions DE→AR / AR→DE / DE→EN / EN→DE, and all word pools
             - Memory helper, instant search, favorites, 14-day statistics, and 4 interface languages (English, Deutsch, العربية with RTL, Français)
             - Two-hint system: save up to 2 personal hints per word during study or from the word editor; hints stay hidden on review and reveal one at a time (Show Hint 1 → Show Hint 2)
-            - JSON backup export/import through the Android share sheet and file picker, plus automatic local snapshots — hints included and backward-compatible with older backups
+            - JSON backup export/import through the Android share sheet and file picker, plus automatic local snapshots — hints and spaces included, backward-compatible with older backups, with a safe v1 → v2 IndexedDB migration
             - All web assets bundled inside the APK — no internet connection required
 
             ### Download

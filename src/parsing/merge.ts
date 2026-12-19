@@ -21,6 +21,11 @@ export function mergeCandidates(
   b: ParsedCandidate,
 ): ParsedCandidate {
   const hints = mergeHints(a, b);
+  const category = a.category !== 'unknown' ? a.category : b.category;
+  const categoryConfident =
+    a.category !== 'unknown'
+      ? (a.categoryConfident ?? false)
+      : (b.categoryConfident ?? false);
   return {
     german: a.german,
     article: a.article ?? b.article,
@@ -30,7 +35,8 @@ export function mergeCandidates(
     arabic: a.arabic || b.arabic,
     english: a.english || b.english,
     examples: uniqueExamples([...a.examples, ...b.examples]),
-    category: a.category !== 'unknown' ? a.category : b.category,
+    category,
+    categoryConfident,
     hint1: hints.hint1,
     hint2: hints.hint2,
     confidence: Math.max(a.confidence, b.confidence),
