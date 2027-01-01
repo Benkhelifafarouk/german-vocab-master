@@ -203,26 +203,33 @@ def extract_artwork(master_path):
     # Grow the white region so the ink is surrounded by card pixels.
     white_grown = white_mask.filter(ImageFilter.MaxFilter(9))
     # Ink is only "on the card" if the card is present in the neighbourhood.
-    ink_on_card = Image.new("L", (WORK, WORK))
+    ink_mask = Image.new("L", (WORK, WORK))
     ink_data = []
     for idx in range(WORK * WORK):
-        rr = r_data[idx]
-        gg = g_data[idx]
-        bb = b_data[idx]
         ll = lum_data[idx]
         if ll < 110 and white_grown.getpixel((idx % WORK, idx // WORK)) > 0:
             ink_data.append(255)
         else:
             ink_data.append(0)
-    ink_mask = Image.new("L", (WORK, WORK))
     ink_mask.putdata(ink_data)
 
     card_mask = Image.composite(
         Image.new("L", (WORK, WORK), 255), card_mask, ink_mask
     )
 
-    # Soften the hard mask edge slightly so the artwork does not look aliased.
-    card_mask = card_mask.filter(ImageFilter.GaussianBlur(0.8))
+    # Antialias only the *outer* edge of the artwork. A global blur would also
+    # soften the wordmark, leaving its strokes semi-transparent - which is what
+    # made the lettering disappear from the adaptive foreground in v0.1.0.
+    # The blur is therefore restricted to the edge of the *card* artwork, and
+    # the ink is restored at full opacity afterwards.
+    edge = card_mask.filter(ImageFilter.GaussianBlur(0.8))
+    # Restore the ink to full opacity. The dilation has to be wide enough to
+    # cover every pixel the blur touched, otherwise the strokes keep a faint
+    # halo and the wordmark washes out at small sizes.
+    ink_solid = ink_mask.filter(ImageFilter.MaxFilter(7))
+    edge = Image.composite(Image.new("L", (WORK, WORK), 255), edge, ink_solid)
+    card_mask = edge
+
     # Keep the artwork's real colours and only *replace* the alpha channel with
     # the card mask. putalpha() alone would leave the RGB at transparent black.
     card = rounded.copy()
@@ -260,7 +267,58 @@ def _fit_to_safe_zone(card_artwork, canvas=432, fill=0.94):
     return out
 
 
-def build_foreground(card_artwork):
+def _strengthen_ink(card_artwork):
+    """Make the wordmark survive being scaled down to small launcher sizes.
+
+    The "VOCAB DECK" letters are only a couple of pixels wide in the source
+    artwork. Downscaling the 1024px master straight to an 81px adaptive layer
+    averages each stroke with the white card underneath, which turns the navy
+    lettering into pale grey and makes it vanish on the device.
+
+    Two things happen here:
+
+    * every ink pixel is forced to fully opaque navy, so no stroke can be
+      left semi-transparent by the antialiasing of the surrounding artwork;
+    * the ink is unsharp-masked so the letterforms stay crisp when the image
+      is later downsampled to the smaller densities.
+    """
+    rgba = card_artwork.convert("RGBA")
+    px = rgba.load()
+    w, h = rgba.size
+
+    # Find the dark-navy ink that sits on the light card.
+    ink = Image.new("L", (w, h), 0)
+    ink_px = ink.load()
+    for y in range(h):
+        for x in range(w):
+            rr, gg, bb, aa = px[x, y]
+            if aa > 10 and rr < 110 and gg < 120 and bb < 150 and bb > rr:
+                ink_px[x, y] = 255
+
+    if ink.getbbox() is None:
+        return card_artwork
+
+    # Force the ink pixels to solid, saturated navy at full opacity.
+    solid = Image.new("RGBA", (w, h), (22, 34, 74, 255))
+    out = rgba.copy()
+    out.paste(solid, (0, 0), ink)
+
+    # Make the alpha of the ink fully opaque as well, so the strokes never
+    # fade into the white card.
+    a = out.getchannel("A")
+    a = Image.composite(Image.new("L", (w, h), 255), a, ink)
+    out.putalpha(a)
+
+    # Unsharp-mask the ink region so the strokes keep their shape when the
+    # image is later downsampled to the smaller densities.
+    rgb = out.convert("RGB")
+    blurred = rgb.filter(ImageFilter.GaussianBlur(1.2))
+    sharp = Image.blend(rgb, Image.blend(rgb, blurred, 2.0), 0.85)
+    out = Image.merge("RGBA", (*sharp.split(), out.getchannel("A")))
+    return out
+
+
+def build_foreground(card_artwork, canvas=432, fill=0.94):
     """Card artwork scaled into the 72/108 safe zone of a 432px canvas.
 
     The navy rounded square is *not* included: the adaptive background layer
@@ -271,10 +329,10 @@ def build_foreground(card_artwork):
     "VOCAB DECK" wordmark - so the icon stays recognisable on launchers that
     render the adaptive layers at small sizes.
     """
-    return _fit_to_safe_zone(card_artwork)
+    return _fit_to_safe_zone(_strengthen_ink(card_artwork), canvas=canvas, fill=fill)
 
 
-def build_monochrome(card_artwork):
+def build_monochrome(card_artwork, canvas=432):
     """Silhouette of the card artwork for Android 13 themed icons.
 
     The themed icon needs one solid shape, not the internal detail of the
@@ -282,7 +340,6 @@ def build_monochrome(card_artwork):
     that is fully enclosed by opaque ones is filled, leaving a clean
     "stack of cards" silhouette.
     """
-    canvas = 432
     scaled = _fit_to_safe_zone(card_artwork, canvas=canvas)
     alpha = scaled.getchannel("A")
 
@@ -319,9 +376,12 @@ def circle_mask(size):
 def main():
     print(f"master: {MASTER}")
     artwork, card_artwork = extract_artwork(MASTER)
-    foreground = build_foreground(card_artwork)
-    monochrome = build_monochrome(card_artwork)
 
+    # The adaptive foreground is rendered *per density* straight from the
+    # full-resolution master. Rendering once at 432px and downsampling would
+    # average the thin wordmark strokes into the white card at the smaller
+    # densities, which is what left the lettering unreadable on the device.
+    # Rendering natively lets each size keep a properly antialiased result.
     for density, size in DENSITIES:
         out_dir = os.path.join(RES, f"mipmap-{density}")
         os.makedirs(out_dir, exist_ok=True)
@@ -340,12 +400,12 @@ def main():
         )
         legacy.save(os.path.join(out_dir, "ic_launcher_round.png"))
 
-        # Adaptive layers.
+        # Adaptive layers, rendered natively for this density.
         apx = ADAPTIVE_PX[density]
-        foreground.resize((apx, apx), Image.LANCZOS).save(
+        build_foreground(card_artwork, canvas=apx).save(
             os.path.join(out_dir, "ic_launcher_foreground.png")
         )
-        monochrome.resize((apx, apx), Image.LANCZOS).save(
+        build_monochrome(card_artwork, canvas=apx).save(
             os.path.join(out_dir, "ic_launcher_monochrome.png")
         )
         Image.new("RGBA", (apx, apx), NAVY).save(
