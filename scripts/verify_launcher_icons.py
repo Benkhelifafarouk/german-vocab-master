@@ -255,23 +255,28 @@ def verify_adaptive_xml(checker):
             checker.check(False, f"mipmap-anydpi-v26/{name} exists")
             continue
         text = open(path, encoding="utf-8").read()
-        for tag, res in (
-            ("background", "ic_launcher_background"),
-            ("foreground", "ic_launcher_foreground"),
-        ):
-            checker.check(
-                f"<{tag}>" in text and f"@mipmap/{res}" in text,
-                f"{name}: <{tag}> -> @mipmap/{res}",
-            )
+        # The background is a flat colour resource and the foreground is a real
+        # mipmap PNG that holds the complete artwork - never an empty or
+        # transparent mask.
         checker.check(
-            "<monochrome>" in text and "@mipmap/ic_launcher_monochrome" in text,
+            "<background" in text and "@color/ic_launcher_background" in text,
+            f"{name}: <background> -> @color/ic_launcher_background",
+        )
+        checker.check(
+            "<foreground" in text and "@mipmap/ic_launcher_foreground" in text,
+            f"{name}: <foreground> -> @mipmap/ic_launcher_foreground",
+        )
+        checker.check(
+            "<monochrome" in text and "@mipmap/ic_launcher_monochrome" in text,
             f"{name}: <monochrome> -> @mipmap/ic_launcher_monochrome",
         )
 
     colors = os.path.join(RES, "values", "ic_launcher_background.xml")
     if os.path.isfile(colors):
         text = open(colors, encoding="utf-8").read()
-        checker.check("#16224A" in text.upper(), "values/ic_launcher_background.xml is navy")
+        checker.check(
+            "#151D42" in text.upper(), "values/ic_launcher_background.xml is navy"
+        )
     else:
         checker.check(False, "values/ic_launcher_background.xml exists")
 
