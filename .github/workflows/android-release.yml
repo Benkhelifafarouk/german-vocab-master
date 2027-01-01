@@ -109,12 +109,12 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: German Vocab Master ${{ github.event.inputs.tag || github.ref_name }}
+          name: Vocab Deck ${{ github.event.inputs.tag || github.ref_name }}
           prerelease: ${{ github.event.inputs.prerelease == true }}
           generate_release_notes: false
           fail_on_unmatched_files: true
           body: |
-            ## German Vocab Master — Android build (${{ github.event.inputs.tag || github.ref_name }})
+            ## Vocab Deck — Android build (${{ github.event.inputs.tag || github.ref_name }})
 
             Offline-first Android app built with Capacitor 7 from the same Vite/React codebase as the web PWA.
 

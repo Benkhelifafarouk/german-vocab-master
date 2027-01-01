@@ -1,12 +1,17 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import type { Resources } from './en';
 
 const fr: Resources = {
   app: {
-    name: 'German Vocabulary Master',
-    tagline: 'Retenez chaque mot allemand.',
+    name: 'Vocab Deck',
+    tagline: 'Maîtrisez chaque mot que vous apprenez.',
   },
   nav: {
     home: 'Accueil',
+    decks: 'Paquets',
     vocab: 'Mots',
     import: 'Importer',
     stats: 'Stats',
@@ -94,6 +99,35 @@ const fr: Resources = {
     verbs: 'Verbes',
     economics: 'Économie',
     all: 'Tous les espaces',
+  },
+  decks: {
+    spacesTitle: 'Espaces',
+    spacesSubtitle: 'Choisissez un espace pour voir ses paquets de cartes.',
+    listTitle: 'Paquets de cartes',
+    subtitle: 'Paquets dans {{space}}',
+    emptyTitle: 'Aucun paquet pour le moment',
+    emptyDesc: 'Importez un fichier .txt pour créer votre premier paquet dans cet espace.',
+    emptyCta: 'Importer un paquet',
+    newDeck: 'Nouveau paquet',
+    deckNameLabel: 'Nom du paquet',
+    newDeckPlaceholder: 'ex. Verben B1',
+    createDeck: 'Créer le paquet',
+    flashcards: 'Cartes',
+    quiz: 'Quiz',
+    wordCount: '{{count}} mots',
+    countLabel: '{{count}} mots',
+    deckCount: '{{count}} paquets',
+    rename: 'Renommer le paquet',
+    renameTitle: 'Renommer le paquet',
+    renameDesc: 'Donnez un nouveau nom à ce paquet.',
+    delete: 'Supprimer le paquet',
+    deleteTitle: 'Supprimer le paquet ?',
+    deleteDesc: 'Le paquet « {{name}} » sera supprimé. Ses mots sont conservés et déplacés vers le paquet racine.',
+    moveUp: 'Monter',
+    moveDown: 'Descendre',
+    deckSection: 'Paquet',
+    autoSplitOffNote:
+      'Le découpage automatique est désactivé : ce fichier devient exactement un paquet, nommé d’après le fichier.',
   },
   import: {
     title: 'Importer du vocabulaire',
@@ -208,7 +242,7 @@ const fr: Resources = {
     autoBackupNone: 'Aucun instantané local.',
     restoreAuto: 'Restaurer le dernier instantané',
     about: 'À propos',
-    aboutText: "German Vocabulary Master — un compagnon hors ligne conçu pour retenir chaque mot allemand grâce à la répétition espacée et au rappel actif.",
+    aboutText: "Vocab Deck — un compagnon hors ligne conçu pour retenir chaque mot allemand grâce à la répétition espacée et au rappel actif.",
     install: "Installer l'app",
     installDesc: "Ajoutez à l'écran d'accueil pour un usage hors ligne.",
   },

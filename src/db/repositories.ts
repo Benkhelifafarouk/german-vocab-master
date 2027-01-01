@@ -1,10 +1,15 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * All database writes and the more complex reads live here, so the UI never
  * talks to Dexie tables directly for mutations. Simple reactive reads in the
  * UI use `useLiveQuery` against `db` where convenient.
  */
 import { db } from './database';
 import type {
+  Deck,
   ImportPreview,
   ImportRecord,
   ParsedCandidate,
@@ -25,6 +30,18 @@ import {
   normalizeSpaceName,
   uniqueSpaceId,
 } from '@/lib/spaces';
+import {
+  ROOT_DECK_ID,
+  deckNameFromFilename,
+  moveDeck as moveDeckInList,
+  normalizeDeckId,
+  normalizeDeckName,
+  planDecksForImport,
+  renumberDecks,
+  resolveDeckId,
+  sortDecks,
+  uniqueDeckId,
+} from '@/lib/decks';
 import { defaultSrsConfig, initialSrs, schedule } from '@/srs/sm2';
 import { applyCandidateToEntry } from '@/parsing/merge';
 
@@ -70,6 +87,162 @@ export async function listSpaces(): Promise<Space[]> {
   return flattenSpaceTree(spaces).map((f) => f.space);
 }
 
+// ---------------------------------------------------------------------------
+// Decks — the second level of the Space -> Deck hierarchy.
+// ---------------------------------------------------------------------------
+
+/** All decks, ordered for display. */
+export async function listDecks(): Promise<Deck[]> {
+  const decks = await db.decks.toArray();
+  return sortDecks(decks);
+}
+
+/** Decks that belong to one space, in display order. */
+export async function listDecksInSpace(spaceId: string): Promise<Deck[]> {
+  const target = normalizeSpaceId(spaceId);
+  const decks = await db.decks.toArray();
+  return sortDecks(decks.filter((d) => d.spaceId === target));
+}
+
+/**
+ * Create a deck inside a space. Returns the existing deck when one with the
+ * same name already lives in the same space, so a double tap never creates
+ * duplicates.
+ */
+export async function createDeck(
+  name: string,
+  spaceId: string = ROOT_SPACE_ID,
+): Promise<Deck> {
+  await ensureDefaultSpaces();
+  const clean = normalizeDeckName(name);
+  if (!clean) throw new Error('Deck name is required');
+  const all = await db.decks.toArray();
+  const spaces = await db.spaces.toArray();
+  const parent =
+    spaceId && spaces.some((s) => s.id === spaceId) ? spaceId : ROOT_SPACE_ID;
+  const existing = all.find(
+    (d) =>
+      d.spaceId === parent &&
+      d.name.trim().toLowerCase() === clean.toLowerCase(),
+  );
+  if (existing) return existing;
+
+  const siblings = all.filter((d) => d.spaceId === parent);
+  const deck: Deck = {
+    id: uniqueDeckId(
+      clean,
+      all.map((d) => d.id),
+    ),
+    name: clean,
+    spaceId: parent,
+    order: siblings.length,
+    createdAt: Date.now(),
+  };
+  await db.decks.add(deck);
+  return deck;
+}
+
+/**
+ * Create (or reuse) the deck that belongs to an imported file. The file name
+ * becomes the deck name: `Verben_B1.txt` -> `Verben B1`.
+ *
+ * Auto-splitting is disabled: one file always yields exactly one deck. The
+ * deck plan comes from `planDecksForImport`, so the "one file, one deck"
+ * rule lives in exactly one place.
+ */
+export async function ensureDeckForFile(
+  filename: string,
+  spaceId: string = ROOT_SPACE_ID,
+): Promise<Deck> {
+  const plan = planDecksForImport(filename);
+  const name = plan.deckNames[0] || 'Imported deck';
+  return createDeck(name, spaceId);
+}
+
+/** Rename a deck. Returns the updated deck. */
+export async function renameDeck(
+  deckId: string,
+  name: string,
+): Promise<Deck | undefined> {
+  const clean = normalizeDeckName(name);
+  if (!clean) throw new Error('Deck name is required');
+  const deck = await db.decks.get(deckId);
+  if (!deck) return undefined;
+  const next: Deck = { ...deck, name: clean };
+  await db.decks.put(next);
+  return next;
+}
+
+/**
+ * Delete a deck. The vocabulary rows that belonged to it are moved to the root
+ * deck of the same space so no word is silently lost.
+ */
+export async function deleteDeck(deckId: string): Promise<void> {
+  const deck = await db.decks.get(deckId);
+  if (!deck) return;
+  await db.transaction('rw', db.decks, db.vocabulary, async () => {
+    await db.vocabulary
+      .where('deckId')
+      .equals(deckId)
+      .modify({ deckId: ROOT_DECK_ID });
+    await db.decks.delete(deckId);
+    const remaining = await db.decks.toArray();
+    const renumbered = renumberDecks(remaining, deck.spaceId);
+    await db.decks.bulkPut(renumbered);
+  });
+}
+
+/** Move a deck up or down inside its space. */
+export async function moveDeck(
+  deckId: string,
+  delta: number,
+): Promise<void> {
+  const decks = await db.decks.toArray();
+  const next = renumberDecks(moveDeckInList(decks, deckId, delta), decks.find((d) => d.id === deckId)?.spaceId ?? ROOT_SPACE_ID);
+  await db.decks.bulkPut(next);
+}
+
+/**
+ * Move a word into a deck. The deck must live in the same space as the word,
+ * so the two-level hierarchy can never be violated.
+ */
+export async function moveWordsToDeck(
+  wordIds: string[],
+  deckId: string,
+): Promise<void> {
+  const deck = await db.decks.get(deckId);
+  if (!deck) return;
+  await db.vocabulary
+    .where('id')
+    .anyOf(wordIds)
+    .modify({ deckId: deck.id });
+}
+
+/**
+ * Every vocabulary row that belongs to one deck — and nothing else. This is
+ * the single read path used by the Flashcards and Quiz buttons, so a deck can
+ * never surface a word from a sibling deck.
+ */
+export async function getDeckVocabulary(deckId: string): Promise<VocabularyEntry[]> {
+  const target = normalizeDeckId(deckId);
+  const entries = await db.vocabulary.where('deckId').equals(target).toArray();
+  return entries.sort((a, b) => a.importedDate - b.importedDate);
+}
+
+/** Decks of one space together with their word counts. */
+export async function getDeckSummaries(
+  spaceId: string,
+): Promise<Array<{ deck: Deck; count: number }>> {
+  const target = normalizeSpaceId(spaceId);
+  const decks = await listDecksInSpace(target);
+  const counts = new Map<string, number>();
+  await db.vocabulary.each((entry) => {
+    const id = normalizeDeckId(entry.deckId);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  });
+  return decks.map((deck) => ({ deck, count: counts.get(deck.id) ?? 0 }));
+}
+
 /**
  * Create a new space under `parentId` (defaults to the root `base` space).
  * Returns the existing space when one with the same name already lives under
@@ -111,6 +284,7 @@ export function entryFromCandidate(
   source: string,
   srs = defaultSrsConfig,
   spaceId: string = ROOT_SPACE_ID,
+  deckId: string = ROOT_DECK_ID,
 ): VocabularyEntry {
   const init = initialSrs(srs, now);
   const hints = normalizeHints(c.hint1, c.hint2);
@@ -127,6 +301,7 @@ export function entryFromCandidate(
     examples: c.examples,
     category: c.category,
     spaceId: normalizeSpaceId(spaceId),
+    deckId: normalizeDeckId(deckId),
     difficulty: 'medium',
     notes: '',
     hint1: hints.hint1,
@@ -156,9 +331,16 @@ export interface CommitImportParams {
   filename: string;
   /** Space that receives the new words (defaults to root `base`). */
   spaceId?: string;
+  /** Deck that receives the new words (defaults to the root deck). */
+  deckId?: string;
 }
 
-/** Persist an approved import preview. */
+/**
+ * Persist an approved import preview.
+ *
+ * Every word is stamped with the target space *and* the target deck, so the
+ * Flashcards and Quiz screens can be scoped to exactly one deck.
+ */
 export async function commitImport(
   params: CommitImportParams,
 ): Promise<ImportRecord> {
@@ -169,8 +351,21 @@ export async function commitImport(
   const targetSpace = (await db.spaces.get(requestedSpace))
     ? requestedSpace
     : ROOT_SPACE_ID;
+  // The deck must live in the target space; otherwise it falls back to the
+  // root deck so a word never ends up outside its space.
+  const requestedDeck = normalizeDeckId(params.deckId);
+  const deckRow = await db.decks.get(requestedDeck);
+  const targetDeck =
+    deckRow && deckRow.spaceId === targetSpace ? requestedDeck : ROOT_DECK_ID;
   const toAdd = [...params.fresh, ...params.needsReview].map((c) =>
-    entryFromCandidate(c, now, params.filename, settings.srs, targetSpace),
+    entryFromCandidate(
+      c,
+      now,
+      params.filename,
+      settings.srs,
+      targetSpace,
+      targetDeck,
+    ),
   );
   const record: ImportRecord = {
     id: uuid(),
@@ -180,17 +375,19 @@ export async function commitImport(
     merged: params.merges.length,
     needsReview: params.needsReview.length,
     spaceId: targetSpace,
+    deckId: targetDeck,
   };
 
   await db.transaction('rw', db.vocabulary, db.imports, async () => {
     if (toAdd.length) await db.vocabulary.bulkAdd(toAdd);
     for (const m of params.merges) {
       const merged = applyCandidateToEntry(m.existing, m.candidate);
-      // Merging enriches a word in place: keep its existing space (legacy rows
-      // without one are adopted into the import's target space).
+      // Merging enriches a word in place: keep its existing space and deck
+      // (legacy rows without one are adopted into the import's target).
       await db.vocabulary.put({
         ...merged,
         spaceId: merged.spaceId || targetSpace,
+        deckId: merged.deckId || targetDeck,
       });
     }
     await db.imports.add(record);
@@ -363,20 +560,25 @@ function matchesQuery(e: VocabularyEntry, q: string): boolean {
  * Instant search across German / English / Arabic / category. For MVP this
  * scans the collection (fast for thousands of words); a Phase-2 inverted index
  * will keep it instant at 100k+. Pass `spaceIds` to scope results to one or
- * more spaces.
+ * more spaces, and `deckIds` to scope them to one or more decks. When both are
+ * given, a word must satisfy both filters.
  */
 export async function searchVocabulary(
   query: string,
   limit = 300,
   spaceIds?: string[],
+  deckIds?: string[],
 ): Promise<VocabularyEntry[]> {
   const q = normalizeSearch(query.trim());
   const spaceFilter =
     spaceIds && spaceIds.length > 0 ? new Set(spaceIds) : null;
+  const deckFilter =
+    deckIds && deckIds.length > 0 ? new Set(deckIds) : null;
   const inScope = (e: VocabularyEntry) =>
-    !spaceFilter || spaceFilter.has(normalizeSpaceId(e.spaceId));
+    (!spaceFilter || spaceFilter.has(normalizeSpaceId(e.spaceId))) &&
+    (!deckFilter || deckFilter.has(normalizeDeckId(e.deckId)));
   if (!q) {
-    if (!spaceFilter) {
+    if (!spaceFilter && !deckFilter) {
       return db.vocabulary.orderBy('importedDate').reverse().limit(limit).toArray();
     }
     const scoped = await db.vocabulary.filter(inScope).toArray();

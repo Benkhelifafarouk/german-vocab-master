@@ -1,4 +1,8 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * Turns vocabulary entries into concrete quiz items: which side is the prompt,
  * which side must be answered, and (for multiple choice) a set of plausible
  * distractors.

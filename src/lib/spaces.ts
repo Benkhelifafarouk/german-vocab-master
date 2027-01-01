@@ -1,4 +1,8 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * Space/group helpers.
  *
  * Vocabulary is organized into a root space (`base`) with sub-spaces such as

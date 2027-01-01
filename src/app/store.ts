@@ -1,3 +1,7 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import { create } from 'zustand';
 import type { Settings, ThemeMode } from '@/lib/types';
 import { defaultSettings, getSettings, saveSettings } from '@/db/repositories';

@@ -1,5 +1,9 @@
 /**
- * Core domain types for German Vocabulary Master.
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
+ * Core domain types for Vocab Deck.
  * These are the single source of truth for the data model used across
  * the database, SRS engine, import pipeline and UI.
  */
@@ -41,6 +45,22 @@ export interface VerbForms {
   auxiliary?: 'haben' | 'sein';
 }
 
+/**
+ * A flashcard deck inside a Space. The hierarchy is exactly two levels:
+ * a Space owns Decks, and a Deck owns vocabulary rows. A deck is created
+ * automatically from an imported `.txt` file (the file name becomes the deck
+ * name) and can be renamed, deleted or reordered by the user.
+ */
+export interface Deck {
+  id: string;
+  /** Space that owns this deck. */
+  spaceId: string;
+  name: string;
+  /** Position inside the owning space; lower comes first. */
+  order: number;
+  createdAt: number;
+}
+
 export interface VocabularyEntry {
   id: UUID;
   /** Headword / lemma without the article, e.g. "Haus". */
@@ -57,6 +77,11 @@ export interface VocabularyEntry {
   category: string;
   /** Space/group this word belongs to. Legacy rows default to the root `base` space. */
   spaceId?: string;
+  /**
+   * Deck this word belongs to. Words are always scoped to exactly one deck;
+   * `ROOT_DECK_ID` holds the words that were never placed in a deck.
+   */
+  deckId?: string;
   difficulty: Difficulty;
   notes: string;
   /** Optional user hints revealed progressively during review (max 2). */
@@ -170,6 +195,8 @@ export interface ImportRecord {
   needsReview: number;
   /** Target space of the import (absent on records created before v1.2.0). */
   spaceId?: string;
+  /** Target deck of the import (absent on records created before v0.1.0). */
+  deckId?: string;
 }
 
 /** A vocabulary candidate produced by the import pipeline before commit. */
@@ -207,7 +234,7 @@ export interface ImportPreview {
 
 /** Full database snapshot used for backup export / import. */
 export interface DatabaseBackup {
-  app: 'german-vocabulary-master';
+  app: 'vocab-deck';
   version: number;
   exportedAt: number;
   vocabulary: VocabularyEntry[];
@@ -217,4 +244,6 @@ export interface DatabaseBackup {
   imports: ImportRecord[];
   /** Spaces hierarchy. Optional so backups created before v1.2.0 still restore. */
   spaces?: Space[];
+  /** Decks hierarchy. Optional so backups created before v0.1.0 still restore. */
+  decks?: Deck[];
 }

@@ -1,4 +1,8 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * Document-level import pipeline. Detects the source shape (CSV / Markdown
  * table / free text), extracts candidates line by line, dedupes them, and
  * splits the result into New / Merged / Needs-review buckets against the words

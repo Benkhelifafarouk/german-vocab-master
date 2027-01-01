@@ -1,3 +1,7 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -5,6 +9,7 @@ import {
   BarChart3,
   CalendarCheck,
   Flame,
+  Layers,
   Library,
   RotateCcw,
   Shuffle,
@@ -135,6 +140,12 @@ export function HomePage() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Tile
+          icon={Layers}
+          title={t('decks.spacesTitle')}
+          desc={t('decks.spacesSubtitle')}
+          onClick={() => navigate('/decks')}
+        />
         <Tile
           icon={Sparkles}
           title={t('home.learnNew')}

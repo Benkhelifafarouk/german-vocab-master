@@ -1,3 +1,7 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { DatabaseZap, GraduationCap } from 'lucide-react';
@@ -9,12 +13,14 @@ import { ImportPage } from '@/features/import/ImportPage';
 import { VocabularyPage } from '@/features/vocabulary/VocabularyPage';
 import { StatisticsPage } from '@/features/statistics/StatisticsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { SpacesPage } from '@/features/decks/SpacesPage';
+import { DeckListPage } from '@/features/decks/DeckListPage';
 
 function Splash() {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-background text-primary">
       <GraduationCap className="size-12 animate-pulse" />
-      <p className="text-sm font-medium text-muted-foreground">German Vocabulary Master</p>
+      <p className="text-sm font-medium text-muted-foreground">Vocab Deck</p>
     </div>
   );
 }
@@ -33,7 +39,7 @@ function StorageBlocked({ detail }: { detail: string }) {
         </div>
         <h1 className="text-xl font-bold">Local storage is blocked</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          German Vocabulary Master keeps every word on your own device, so it
+          Vocab Deck keeps every word on your own device, so it
           needs access to your browser&apos;s local database (IndexedDB). Your
           browser is currently blocking it.
         </p>
@@ -73,12 +79,16 @@ export default function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route path="/" element={<HomePage />} />
+          <Route path="/decks" element={<SpacesPage />} />
+          <Route path="/decks/:spaceId" element={<DeckListPage />} />
           <Route path="/vocabulary" element={<VocabularyPage />} />
           <Route path="/import" element={<ImportPage />} />
           <Route path="/statistics" element={<StatisticsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
         <Route path="/study/:source" element={<StudyPage />} />
+        {/* Deck-scoped study: only the words of this deck are loaded. */}
+        <Route path="/study/deck/:deckId" element={<StudyPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </HashRouter>

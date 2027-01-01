@@ -1,4 +1,8 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * SM-2 spaced repetition with Anki-style learning steps.
  *
  * A card starts in "learning" (short minute-based steps). Answering it well

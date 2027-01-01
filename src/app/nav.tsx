@@ -1,10 +1,15 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import { NavLink } from 'react-router-dom';
-import { BarChart3, BookOpen, GraduationCap, Home, Settings, Upload } from 'lucide-react';
+import { BarChart3, BookOpen, GraduationCap, Home, Layers, Settings, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 
 export const NAV_ITEMS = [
   { to: '/', key: 'home', icon: Home, end: true },
+  { to: '/decks', key: 'decks', icon: Layers, end: false },
   { to: '/vocabulary', key: 'vocab', icon: BookOpen, end: false },
   { to: '/import', key: 'import', icon: Upload, end: false },
   { to: '/statistics', key: 'stats', icon: BarChart3, end: false },

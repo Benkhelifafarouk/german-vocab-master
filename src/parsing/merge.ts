@@ -1,3 +1,7 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import type { ParsedCandidate, VocabularyEntry } from '@/lib/types';
 import { mergeHints } from '@/lib/hints';
 

@@ -1,3 +1,7 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import type { UiLanguage } from '@/lib/types';

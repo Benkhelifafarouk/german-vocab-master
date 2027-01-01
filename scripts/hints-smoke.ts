@@ -375,7 +375,7 @@ async function main() {
   await updateHints(localHaus.id, 'local clue');
 
   const mergeBackup: DatabaseBackup = {
-    app: 'german-vocabulary-master',
+    app: 'vocab-deck',
     version: 1,
     exportedAt: Date.now(),
     vocabulary: [

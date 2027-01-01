@@ -28,6 +28,7 @@ const ALL_SUITES = [
   { file: 'scripts/e2e-smoke.ts', name: 'end-to-end (IndexedDB)' },
   { file: 'scripts/hints-smoke.ts', name: 'two-hint system' },
   { file: 'scripts/spaces-smoke.ts', name: 'spaces + auto-sort import' },
+  { file: 'scripts/decks-smoke.ts', name: 'decks (Space -> Deck hierarchy)' },
   { file: 'scripts/ui-smoke.ts', name: 'UI render (jsdom)', external: ['jsdom'] },
 ];
 

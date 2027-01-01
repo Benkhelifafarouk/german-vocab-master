@@ -1,12 +1,17 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import type { Resources } from './en';
 
 const de: Resources = {
   app: {
-    name: 'German Vocabulary Master',
-    tagline: 'Merke dir jedes deutsche Wort.',
+    name: 'Vocab Deck',
+    tagline: 'Beherrsche jedes Wort, das du lernst.',
   },
   nav: {
     home: 'Start',
+    decks: 'Stapel',
     vocab: 'Wörter',
     import: 'Import',
     stats: 'Statistik',
@@ -94,6 +99,35 @@ const de: Resources = {
     verbs: 'Verben',
     economics: 'Wirtschaft',
     all: 'Alle Bereiche',
+  },
+  decks: {
+    spacesTitle: 'Bereiche',
+    spacesSubtitle: 'Wähle einen Bereich, um seine Lernkartenstapel zu sehen.',
+    listTitle: 'Lernkartenstapel',
+    subtitle: 'Stapel in {{space}}',
+    emptyTitle: 'Noch keine Stapel',
+    emptyDesc: 'Importiere eine .txt-Datei, um den ersten Stapel in diesem Bereich zu erstellen.',
+    emptyCta: 'Stapel importieren',
+    newDeck: 'Neuer Stapel',
+    deckNameLabel: 'Name des Stapels',
+    newDeckPlaceholder: 'z. B. Verben B1',
+    createDeck: 'Stapel erstellen',
+    flashcards: 'Karten',
+    quiz: 'Quiz',
+    wordCount: '{{count}} Wörter',
+    countLabel: '{{count}} Wörter',
+    deckCount: '{{count}} Stapel',
+    rename: 'Stapel umbenennen',
+    renameTitle: 'Stapel umbenennen',
+    renameDesc: 'Gib diesem Stapel einen neuen Namen.',
+    delete: 'Stapel löschen',
+    deleteTitle: 'Stapel löschen?',
+    deleteDesc: 'Der Stapel „{{name}}“ wird entfernt. Seine Wörter bleiben erhalten und werden in den Basisstapel verschoben.',
+    moveUp: 'Nach oben',
+    moveDown: 'Nach unten',
+    deckSection: 'Stapel',
+    autoSplitOffNote:
+      'Automatisches Aufteilen ist deaktiviert: Diese Datei wird genau ein Stapel, benannt nach der Datei.',
   },
   import: {
     title: 'Vokabeln importieren',
@@ -208,7 +242,7 @@ const de: Resources = {
     autoBackupNone: 'Noch keine lokale Sicherung.',
     restoreAuto: 'Letzten Stand wiederherstellen',
     about: 'Über',
-    aboutText: 'German Vocabulary Master — ein offline-first Begleiter, der dir hilft, jedes deutsche Wort durch verteiltes Wiederholen und aktives Erinnern zu behalten.',
+    aboutText: 'Vocab Deck — ein offline-first Begleiter, der dir hilft, jedes deutsche Wort durch verteiltes Wiederholen und aktives Erinnern zu behalten.',
     install: 'App installieren',
     installDesc: 'Zum Startbildschirm hinzufügen für Offline-Nutzung.',
   },

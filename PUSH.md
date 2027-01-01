@@ -1,11 +1,11 @@
 # Push & deploy
 
 This repository is already connected to
-**<https://github.com/Benkhelifafarouk/german-vocab-master>** and publishes to
+**<https://github.com/Benkhelifafarouk/vocab-deck>** and publishes to
 GitHub Pages automatically. Every push to `main` runs the included workflow
 (install → typecheck → test → build → publish) and updates the live app at:
 
-**https://benkhelifafarouk.github.io/german-vocab-master/**
+**https://benkhelifafarouk.github.io/vocab-deck/**
 
 ## Deploy a new change
 
@@ -21,10 +21,10 @@ git push origin main
 If you cloned the project somewhere new, point it at the remote first:
 
 ```bash
-git remote set-url origin https://github.com/Benkhelifafarouk/german-vocab-master.git
+git remote set-url origin https://github.com/Benkhelifafarouk/vocab-deck.git
 ```
 
-(SSH: `git@github.com:Benkhelifafarouk/german-vocab-master.git`.)
+(SSH: `git@github.com:Benkhelifafarouk/vocab-deck.git`.)
 
 ## Watch the deployment
 
@@ -37,7 +37,7 @@ Pages → Build and deployment → Source** should stay on **GitHub Actions**.
 
 ## Install it on your phone
 
-Open <https://benkhelifafarouk.github.io/german-vocab-master/> on your phone:
+Open <https://benkhelifafarouk.github.io/vocab-deck/> on your phone:
 
 - **iPhone (Safari):** Share → *Add to Home Screen*
 - **Android (Chrome):** ⋮ menu → *Install app* / *Add to Home screen*
@@ -67,6 +67,6 @@ git push origin v1.2.0
 ```
 
 The workflow builds the web app, syncs `android/`, runs Gradle
-`assembleRelease`, and attaches `German-Vocab-Master-<tag>.apk` (+ SHA-256) to
+`assembleRelease`, and attaches `vocab-deck-<tag>.apk` (+ SHA-256) to
 the GitHub Release. See the **Android app** section of `README.md` for local
 build and signing details.

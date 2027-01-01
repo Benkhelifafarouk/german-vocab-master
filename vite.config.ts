@@ -12,7 +12,7 @@ const singleFile = process.env.SINGLEFILE === 'true';
 export default defineConfig({
   // Relative base keeps every asset, the manifest and the service worker
   // working from the GitHub Pages project sub-path
-  // (https://benkhelifafarouk.github.io/german-vocab-master/) as well as from a
+  // (https://benkhelifafarouk.github.io/vocab-deck/) as well as from a
   // domain root or local preview. Override with BASE_PATH if ever needed.
   base: process.env.BASE_PATH || './',
   plugins: [
@@ -24,7 +24,7 @@ export default defineConfig({
       // the plugin add manifest icons too would precache them twice.
       includeManifestIcons: false,
       manifest: {
-        name: 'German Vocabulary Master',
+        name: 'Vocab Deck',
         short_name: 'Vokabeln',
         description:
           'Remember every German word — spaced repetition, active recall, offline.',

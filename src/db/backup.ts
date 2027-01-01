@@ -1,11 +1,15 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * Data safety: full database export/import as JSON, plus a best-effort
  * automatic snapshot into localStorage that acts as a safety net for smaller
  * libraries. "Never lose vocabulary."
  */
 import { Capacitor } from '@capacitor/core';
 import { db } from './database';
-import type { DatabaseBackup, Space, VocabularyEntry } from '@/lib/types';
+import type { DatabaseBackup, Deck, Space, VocabularyEntry } from '@/lib/types';
 import { dayKey } from '@/lib/utils';
 import { mergeHints, normalizeHints } from '@/lib/hints';
 import {
@@ -15,16 +19,17 @@ import {
   normalizeSpaceId,
   normalizeSpaces,
 } from '@/lib/spaces';
+import { ROOT_DECK_ID, normalizeDeckId, normalizeDecks } from '@/lib/decks';
 import { ensureDefaultSpaces } from './repositories';
 
-const BACKUP_VERSION = 2;
-const LS_KEY = 'gvm:autobackup';
+const BACKUP_VERSION = 3;
+const LS_KEY = 'vd:autobackup';
 const LS_MAX_BYTES = 4_000_000;
 const AUTO_BACKUP_LIMIT = 5000;
 
 export async function exportBackup(): Promise<DatabaseBackup> {
   await ensureDefaultSpaces();
-  const [vocabulary, reviewLogs, sessions, imports, settings, spaces] =
+  const [vocabulary, reviewLogs, sessions, imports, settings, spaces, decks] =
     await Promise.all([
       db.vocabulary.toArray(),
       db.reviewLogs.toArray(),
@@ -32,9 +37,10 @@ export async function exportBackup(): Promise<DatabaseBackup> {
       db.imports.toArray(),
       db.settings.get('app'),
       db.spaces.toArray(),
+      db.decks.toArray(),
     ]);
   return {
-    app: 'german-vocabulary-master',
+    app: 'vocab-deck',
     version: BACKUP_VERSION,
     exportedAt: Date.now(),
     vocabulary,
@@ -43,6 +49,7 @@ export async function exportBackup(): Promise<DatabaseBackup> {
     settings: settings ?? null,
     imports,
     spaces,
+    decks,
   };
 }
 
@@ -73,7 +80,7 @@ export async function downloadBackup(): Promise<void> {
       });
       await Share.share({
         title: filename,
-        text: 'German Vocab Master backup',
+        text: 'Vocab Deck backup',
         url: written.uri,
         dialogTitle: 'Save or share backup',
       });
@@ -94,14 +101,16 @@ export async function downloadBackup(): Promise<void> {
 }
 
 /**
- * Normalise one backup row: legacy rows without hints or a space stay valid
- * (hints are trimmed/compacted, missing spaces fall back to the root space).
+ * Normalise one backup row: legacy rows without hints, a space or a deck stay
+ * valid (hints are trimmed/compacted, missing spaces fall back to the root
+ * space, missing decks to the root deck).
  */
 function normalizeBackupEntry(entry: VocabularyEntry): VocabularyEntry {
   return {
     ...entry,
     ...normalizeHints(entry.hint1, entry.hint2),
     spaceId: normalizeSpaceId(entry.spaceId),
+    deckId: normalizeDeckId(entry.deckId),
   };
 }
 
@@ -110,15 +119,24 @@ function resolvedBackupSpaces(backup: DatabaseBackup): Space[] {
   return mergeSpaceLists(DEFAULT_SPACES, normalizeSpaces(backup.spaces));
 }
 
+/** Decks that must exist after restoring a backup, scoped to real spaces. */
+function resolvedBackupDecks(backup: DatabaseBackup): Deck[] {
+  const validSpaceIds = new Set(
+    resolvedBackupSpaces(backup).map((s) => s.id),
+  );
+  return normalizeDecks(backup.decks, validSpaceIds);
+}
+
 export function parseBackup(text: string): DatabaseBackup {
   const data = JSON.parse(text) as DatabaseBackup;
-  if (data?.app !== 'german-vocabulary-master' || !Array.isArray(data.vocabulary)) {
-    throw new Error('Not a valid German Vocabulary Master backup file.');
+  if (data?.app !== 'vocab-deck' || !Array.isArray(data.vocabulary)) {
+    throw new Error('Not a valid Vocab Deck backup file.');
   }
   return {
     ...data,
     vocabulary: data.vocabulary.map(normalizeBackupEntry),
     spaces: normalizeSpaces(data.spaces),
+    decks: normalizeDecks(data.decks),
   };
 }
 
@@ -144,15 +162,27 @@ export async function importBackup(
       db.imports,
       db.settings,
       db.spaces,
+      db.decks,
     ],
     async () => {
       const backupSpaces = resolvedBackupSpaces(backup);
+      const backupDecks = resolvedBackupDecks(backup);
       const validSpaceIds = new Set(backupSpaces.map((s) => s.id));
+      const validDeckIds = new Set(backupDecks.map((d) => d.id));
       const normalizeForRestore = (entry: VocabularyEntry): VocabularyEntry => {
         const normalized = normalizeBackupEntry(entry);
-        return validSpaceIds.has(normalizeSpaceId(normalized.spaceId))
-          ? normalized
-          : { ...normalized, spaceId: ROOT_SPACE_ID };
+        const spaceId = validSpaceIds.has(normalizeSpaceId(normalized.spaceId))
+          ? normalizeSpaceId(normalized.spaceId)
+          : ROOT_SPACE_ID;
+        const deckId = normalizeDeckId(normalized.deckId);
+        // A deck is only honoured when it exists *and* lives in the same
+        // space as the word — the hierarchy is always exactly two levels.
+        const deck = backupDecks.find((d) => d.id === deckId);
+        const scopedDeckId =
+          deck && deck.spaceId === spaceId && validDeckIds.has(deckId)
+            ? deckId
+            : ROOT_DECK_ID;
+        return { ...normalized, spaceId, deckId: scopedDeckId };
       };
 
       if (mode === 'replace') {
@@ -162,8 +192,10 @@ export async function importBackup(
           db.sessions.clear(),
           db.imports.clear(),
           db.spaces.clear(),
+          db.decks.clear(),
         ]);
         await db.spaces.bulkPut(backupSpaces);
+        await db.decks.bulkPut(backupDecks);
         const vocabulary = backup.vocabulary.map(normalizeForRestore);
         await db.vocabulary.bulkPut(vocabulary);
         await db.reviewLogs.bulkPut(backup.reviewLogs ?? []);
@@ -177,9 +209,23 @@ export async function importBackup(
           (s) => !existingSpaceIds.has(s.id),
         );
         if (missingSpaces.length) await db.spaces.bulkPut(missingSpaces);
+
+        const existingDecks = await db.decks.toArray();
+        const existingDeckIds = new Set(existingDecks.map((d) => d.id));
+        const missingDecks = backupDecks.filter(
+          (d) =>
+            !existingDeckIds.has(d.id) &&
+            existingSpaceIds.has(d.spaceId) &&
+            missingSpaces.some((s) => s.id === d.spaceId),
+        );
+        if (missingDecks.length) await db.decks.bulkPut(missingDecks);
         const allSpaceIds = new Set([
           ...existingSpaceIds,
           ...backupSpaces.map((s) => s.id),
+        ]);
+        const allDeckIds = new Set([
+          ...existingDeckIds,
+          ...backupDecks.map((d) => d.id),
         ]);
 
         const existingEntries = await db.vocabulary.toArray();
@@ -192,6 +238,9 @@ export async function importBackup(
           const entry = normalizeForRestore(raw);
           if (!allSpaceIds.has(normalizeSpaceId(entry.spaceId))) {
             entry.spaceId = ROOT_SPACE_ID;
+          }
+          if (!allDeckIds.has(normalizeDeckId(entry.deckId))) {
+            entry.deckId = ROOT_DECK_ID;
           }
           const ex = existingByKey.get(entry.normalized);
           if (ex) {

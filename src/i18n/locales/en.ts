@@ -1,10 +1,15 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 const en = {
   app: {
-    name: 'German Vocabulary Master',
-    tagline: 'Remember every German word.',
+    name: 'Vocab Deck',
+    tagline: 'Master every word you learn.',
   },
   nav: {
     home: 'Home',
+    decks: 'Decks',
     vocab: 'Words',
     import: 'Import',
     stats: 'Stats',
@@ -92,6 +97,35 @@ const en = {
     verbs: 'Verbs',
     economics: 'Economics',
     all: 'All spaces',
+  },
+  decks: {
+    spacesTitle: 'Spaces',
+    spacesSubtitle: 'Pick a space to see its flashcard decks.',
+    listTitle: 'Flashcard decks',
+    subtitle: 'Decks inside {{space}}',
+    emptyTitle: 'No decks yet',
+    emptyDesc: 'Import a .txt file to create your first deck in this space.',
+    emptyCta: 'Import a deck',
+    newDeck: 'New deck',
+    deckNameLabel: 'Deck name',
+    newDeckPlaceholder: 'e.g. Verben B1',
+    createDeck: 'Create deck',
+    flashcards: 'Flashcards',
+    quiz: 'Quiz',
+    wordCount: '{{count}} words',
+    countLabel: '{{count}} words',
+    deckCount: '{{count}} decks',
+    rename: 'Rename deck',
+    renameTitle: 'Rename deck',
+    renameDesc: 'Give this deck a new name.',
+    delete: 'Delete deck',
+    deleteTitle: 'Delete deck?',
+    deleteDesc: 'The deck “{{name}}” will be removed. Its words are kept and moved to the root deck.',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+    deckSection: 'Deck',
+    autoSplitOffNote:
+      'Auto-splitting is off: this file becomes exactly one deck, named after the file.',
   },
   import: {
     title: 'Import vocabulary',
@@ -206,7 +240,7 @@ const en = {
     autoBackupNone: 'No local snapshot yet.',
     restoreAuto: 'Restore last snapshot',
     about: 'About',
-    aboutText: 'German Vocabulary Master — an offline-first companion built to help you remember every German word through spaced repetition and active recall.',
+    aboutText: 'Vocab Deck — an offline-first companion built to help you remember every German word through spaced repetition and active recall.',
     install: 'Install app',
     installDesc: 'Add to your home screen for offline use.',
   },

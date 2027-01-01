@@ -1,4 +1,8 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * Rule-based field extraction. Turns a set of text segments (a line split on
  * delimiters, or the cells of a table/CSV row) into a structured vocabulary
  * candidate: German headword, article, plural, verb forms, Arabic + English

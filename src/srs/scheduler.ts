@@ -1,4 +1,8 @@
 /**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
+/**
  * Builds the ordered study queue for a session from the full vocabulary set,
  * and derives the counts shown on the Home screen. Pure, in-memory, fast — the
  * whole set is already in memory via Dexie's liveQuery.

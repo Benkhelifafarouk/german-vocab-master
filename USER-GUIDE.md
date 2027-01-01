@@ -1,6 +1,6 @@
-# User Guide — German Vocabulary Master
+# User Guide — Vocab Deck
 
-**Live app:** https://benkhelifafarouk.github.io/german-vocab-master/
+**Live app:** https://benkhelifafarouk.github.io/vocab-deck/
 
 Everything you need to use the app day to day. It works offline, keeps all your
 words on your own device, and is designed around one goal: **remembering German
@@ -14,8 +14,8 @@ Open the app's URL in your phone browser, then:
 
 - **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**
 - **Android (Chrome):** tap **⋮** → **Install app** (or *Add to Home screen*)
-- **Android APK (offline install):** download `German-Vocab-Master-v1.2.0.apk`
-  from [GitHub Releases](https://github.com/Benkhelifafarouk/german-vocab-master/releases/latest),
+- **Android APK (offline install):** download `vocab-deck-v0.1.0-mvp.apk`
+  from [GitHub Releases](https://github.com/Benkhelifafarouk/vocab-deck/releases/latest),
   allow installation from unknown sources, and open it.
 
 It then opens fullscreen with its own icon and works with **no internet**.
@@ -41,6 +41,24 @@ with a root **Base** space and sub-spaces **Verbs** and **Economics**. To make a
 new sub-space, type its name next to **Create space** — it is selected as the
 target immediately. Then press **Import inside this Space**; the preview also
 shows (and lets you change) the target space before you confirm.
+
+### Every file becomes a deck
+
+Your library has two levels: **Space → Deck**. When you upload a file, the app
+creates **one deck named after the file**:
+
+| You upload | You get a deck called |
+| --- | --- |
+| `Verben_B1.txt` | **Verben B1** |
+| `Substantive_A1.txt` | **Substantive A1** |
+| `Nouns and Adjectives.md` | **Nouns and Adjectives** |
+
+Underscores become spaces and the extension is dropped. You can rename the deck
+afterwards, and the preview shows the name before you confirm.
+
+> **The app never splits your list.** One file always means exactly one deck —
+> there is no automatic re-chunking behind your back. If you want several decks
+> from one file, import it several times with different names.
 
 ### Advanced settings — auto-sort
 
@@ -204,6 +222,17 @@ first letter, or a short clue in your own words).
 ---
 
 ## 6. Finding and organising words
+
+**Decks** tab → the top level of your library. Tap a space to see its decks,
+then a deck to work with it.
+
+- **Flashcards** is the primary button on every deck — it opens the deck's own
+  flashcard session.
+- **Quiz** runs a quiz scoped to that deck, so the questions only come from
+  that deck's words.
+- The **▲ / ▼** arrows reorder your decks; the pencil renames one; the bin
+  deletes one. Deleting a deck does **not** delete its words — they move to the
+  space's root deck so nothing is lost.
 
 **Words** tab → instant search across German, English, Arabic and category.
 

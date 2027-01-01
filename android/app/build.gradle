@@ -13,14 +13,14 @@ def hasReleaseKeystore = releaseKeystorePath?.trim() &&
         releaseKeystorePassword && releaseKeyAlias && releaseKeyPassword
 
 android {
-    namespace "com.benkhelifafarouk.germanvocabmaster"
+    namespace "com.benkhelifafarouk.vocabdeck"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.benkhelifafarouk.germanvocabmaster"
+        applicationId "com.benkhelifafarouk.vocabdeck"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 3
-        versionName "1.2.0"
+        versionCode 1
+        versionName "0.1.0-mvp"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

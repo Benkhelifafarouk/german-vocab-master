@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.benkhelifafarouk.germanvocabmaster',
-  appName: 'German Vocab Master',
+  appId: 'com.benkhelifafarouk.vocabdeck',
+  appName: 'Vocab Deck',
   webDir: 'dist',
   server: {
     // Serve the bundled app from https://localhost inside the WebView so

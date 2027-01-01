@@ -1,13 +1,13 @@
 {
-  "name": "german-vocabulary-master",
+  "name": "vocab-deck",
   "private": true,
   "version": "1.2.0",
   "type": "module",
-  "description": "Offline-first PWA and Android app for mastering German vocabulary through spaced repetition and active recall.",
-  "homepage": "https://benkhelifafarouk.github.io/german-vocab-master/",
+  "description": "Offline-first PWA and Android app for mastering vocabulary through spaced repetition and active recall.",
+  "homepage": "https://benkhelifafarouk.github.io/vocab-deck/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Benkhelifafarouk/german-vocab-master.git"
+    "url": "https://github.com/Benkhelifafarouk/vocab-deck.git"
   },
   "scripts": {
     "dev": "vite",

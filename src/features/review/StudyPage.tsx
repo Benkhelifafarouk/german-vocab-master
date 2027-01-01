@@ -1,3 +1,7 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -74,7 +78,7 @@ function verdictToGrade(v: AnswerVerdict): ReviewGrade {
 }
 
 export function StudyPage() {
-  const { source } = useParams<{ source: string }>();
+  const { source, deckId } = useParams<{ source: string; deckId?: string }>();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const settings = useAppStore((s) => s.settings);
@@ -100,11 +104,17 @@ export function StudyPage() {
   const startRef = useRef(Date.now());
   const busyRef = useRef(false);
 
+  // A deck session is strictly scoped: only the words of this deck are
+  // loaded, so neither the flashcards nor the quiz can reach a sibling deck.
+  const scopedDeckId = deckId?.trim() || null;
+
   // Load the pool and build the queue whenever the source or session changes.
   useEffect(() => {
     let active = true;
     void (async () => {
-      const entries = await db.vocabulary.toArray();
+      const entries = scopedDeckId
+        ? await db.vocabulary.where('deckId').equals(scopedDeckId).toArray()
+        : await db.vocabulary.toArray();
       const cfg = await getSettings();
       if (!active) return;
       setAll(entries);
@@ -124,7 +134,7 @@ export function StudyPage() {
     return () => {
       active = false;
     };
-  }, [pool, sessionKey]);
+  }, [pool, sessionKey, scopedDeckId]);
 
   const current = queue.length > 0 ? queue[0] : null;
 

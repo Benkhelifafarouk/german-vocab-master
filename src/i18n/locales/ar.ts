@@ -1,12 +1,17 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import type { Resources } from './en';
 
 const ar: Resources = {
   app: {
-    name: 'إتقان المفردات الألمانية',
-    tagline: 'تذكّر كل كلمة ألمانية.',
+    name: 'Vocab Deck',
+    tagline: 'أتقن كل كلمة تتعلمها.',
   },
   nav: {
     home: 'الرئيسية',
+    decks: 'المجموعات',
     vocab: 'الكلمات',
     import: 'استيراد',
     stats: 'إحصائيات',
@@ -94,6 +99,35 @@ const ar: Resources = {
     verbs: 'الأفعال',
     economics: 'الاقتصاد',
     all: 'كل المساحات',
+  },
+  decks: {
+    spacesTitle: 'المساحات',
+    spacesSubtitle: 'اختر مساحة لعرض مجموعات البطاقات فيها.',
+    listTitle: 'مجموعات البطاقات',
+    subtitle: 'المجموعات داخل {{space}}',
+    emptyTitle: 'لا توجد مجموعات بعد',
+    emptyDesc: 'استورد ملف .txt لإنشاء أول مجموعة في هذه المساحة.',
+    emptyCta: 'استيراد مجموعة',
+    newDeck: 'مجموعة جديدة',
+    deckNameLabel: 'اسم المجموعة',
+    newDeckPlaceholder: 'مثال: Verben B1',
+    createDeck: 'إنشاء المجموعة',
+    flashcards: 'البطاقات',
+    quiz: 'اختبار',
+    wordCount: '{{count}} كلمة',
+    countLabel: '{{count}} كلمة',
+    deckCount: '{{count}} مجموعة',
+    rename: 'إعادة تسمية المجموعة',
+    renameTitle: 'إعادة تسمية المجموعة',
+    renameDesc: 'اختر اسمًا جديدًا لهذه المجموعة.',
+    delete: 'حذف المجموعة',
+    deleteTitle: 'حذف المجموعة؟',
+    deleteDesc: 'ستُحذف المجموعة «{{name}}». تبقى كلماتها محفوظة وتُنقل إلى المجموعة الأساسية.',
+    moveUp: 'تحريك لأعلى',
+    moveDown: 'تحريك لأسفل',
+    deckSection: 'المجموعة',
+    autoSplitOffNote:
+      'التقسيم التلقائي معطّل: يصبح هذا الملف مجموعة واحدة بالضبط، باسم الملف.',
   },
   import: {
     title: 'استيراد المفردات',

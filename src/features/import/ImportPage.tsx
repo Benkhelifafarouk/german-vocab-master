@@ -1,11 +1,16 @@
+/**
+ * Proprietary and Confidential
+ * Copyright (c) 2026-2027 Farouk Benkhelifa. All rights reserved.
+ */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import {
   Check,
   FileText,
   FolderTree,
+  Layers,
   Loader2,
   Plus,
   Settings2,
@@ -21,9 +26,17 @@ import {
   flattenSpaceTree,
   normalizeSpaceName,
 } from '@/lib/spaces';
+import { deckNameFromFilename } from '@/lib/decks';
 import { db } from '@/db/database';
 import { buildPreview, detectSourceName } from '@/parsing/pipeline';
-import { commitImport, createSpace, listSpaces } from '@/db/repositories';
+import {
+  commitImport,
+  createDeck,
+  createSpace,
+  ensureDeckForFile,
+  listDecksInSpace,
+  listSpaces,
+} from '@/db/repositories';
 import { autoBackup } from '@/db/backup';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
@@ -148,12 +161,18 @@ function Bucket({
 export function ImportPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const spaces = useLiveQuery(() => listSpaces(), []) ?? [];
+  // The space can be preselected by the navigation state (coming from a deck
+  // list) or by a query parameter.
+  const preselectedSpace =
+    (location.state as { spaceId?: string } | null)?.spaceId ??
+    searchParams.get('space');
   const [spaceId, setSpaceId] = useState(
-    () => searchParams.get('space') || ROOT_SPACE_ID,
+    () => preselectedSpace || ROOT_SPACE_ID,
   );
   const [newSpaceName, setNewSpaceName] = useState('');
   const [creatingSpace, setCreatingSpace] = useState(false);
@@ -162,6 +181,8 @@ export function ImportPage() {
   const [step, setStep] = useState<Step>('input');
   const [text, setText] = useState('');
   const [source, setSource] = useState('');
+  /** Original file name of the dropped/selected file (drives the deck name). */
+  const [filename, setFilename] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [includeReview, setIncludeReview] = useState(true);
@@ -190,9 +211,18 @@ export function ImportPage() {
     ? labelForSpace(selectedSpace)
     : t('spaces.base');
 
+  /**
+   * The deck this import will land in. For a dropped `.txt` file the deck is
+   * named after the file (`Verben_B1.txt` -> `Verben B1`); pasted text falls
+   * back to the source label. Auto-splitting is disabled — one file always
+   * produces exactly one deck.
+   */
+  const deckName = deckNameFromFilename(filename || source || 'Imported deck');
+
   async function handleFile(file: File) {
     const content = await file.text();
     setText(content);
+    setFilename(file.name);
     if (!source) {
       // ChatGPT exports carry their conversation title on the first line —
       // a much better source label than the mangled filename.
@@ -233,12 +263,18 @@ export function ImportPage() {
 
   async function commit() {
     if (!preview) return;
+    // One file = one deck. The deck is created (or reused) inside the target
+    // space and every imported word is scoped to it.
+    const deck = filename
+      ? await ensureDeckForFile(filename, spaceId)
+      : await createDeck(deckName, spaceId);
     const rec = await commitImport({
       fresh: preview.fresh,
       merges: preview.merges,
       needsReview: includeReview ? preview.needsReview : [],
       filename: preview.source,
       spaceId,
+      deckId: deck.id,
     });
     setResult({ added: rec.added, merged: rec.merged });
     void autoBackup();
@@ -289,6 +325,7 @@ export function ImportPage() {
               onClick={() => {
                 setText('');
                 setSource('');
+                setFilename('');
                 setPreview(null);
                 setResult(null);
                 setStep('input');
@@ -505,6 +542,22 @@ export function ImportPage() {
           placeholder={t('import.sourcePlaceholder')}
         />
       </div>
+
+      <section className="space-y-2">
+        <h2 className="flex items-center gap-1.5 px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          <Layers className="size-3.5" />
+          {t('decks.deckSection')}
+        </h2>
+        <Card className="space-y-2 p-4">
+          <div className="flex items-center gap-2 text-sm">
+            <Layers className="size-4 shrink-0 text-primary" />
+            <span className="font-medium">{deckName}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t('decks.autoSplitOffNote')}
+          </p>
+        </Card>
+      </section>
 
       <section className="space-y-2">
         <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">

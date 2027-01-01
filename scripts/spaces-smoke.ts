@@ -187,7 +187,7 @@ async function main() {
   console.log('\n--- 2. safe v1 -> v2 migration preserves user data + hints ---');
   await db.close();
   await db.delete();
-  const legacy = new Dexie('german-vocabulary-master');
+  const legacy = new Dexie('vocab-deck');
   legacy.version(1).stores({
     vocabulary:
       'id, normalized, category, dueDate, memoryLevel, importedDate, wrongCount, lastReviewDate',
@@ -513,7 +513,7 @@ async function main() {
   const localHaus = (await db.vocabulary.where('normalized').equals('haus').first())!;
   await updateHints(localHaus.id, 'local clue');
   const mergeBackup: DatabaseBackup = {
-    app: 'german-vocabulary-master',
+    app: 'vocab-deck',
     version: 2,
     exportedAt: Date.now(),
     vocabulary: [
