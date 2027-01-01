@@ -125,7 +125,7 @@ backup/restore work **fully offline**.
 
 Grab the latest installable APK from
 **[GitHub Releases](https://github.com/Benkhelifafarouk/vocab-deck/releases/latest)**
-(`vocab-deck-v0.1.0-mvp.apk`). On your phone, allow installation from
+(`vocab-deck-v0.1.1-mvp.apk`). On your phone, allow installation from
 unknown sources when prompted, then open the app.
 
 ### Build locally

@@ -126,8 +126,9 @@ def extract_artwork(master_path):
     square_rgba.putalpha(mask)
     rounded = square_rgba
 
-    # The adaptive foreground holds the two cards and the star; the navy frame
-    # comes from the background layer instead.
+    # The adaptive foreground holds the whole card artwork - both cards, the
+    # gold star and the "VOCAB DECK" wordmark. The navy frame comes from the
+    # background layer instead.
     #
     # Four colour families have to be told apart:
     #   - the white page around the artwork  -> (255,255,255)      sat   0
@@ -143,6 +144,11 @@ def extract_artwork(master_path):
     #     grey/blue. Pure-white pixels are only accepted inside the artwork
     #     square, never in the outer page band.
     #   * the blue card and the white card are both accepted.
+    #   * the "VOCAB DECK" wordmark and the shadow under the cards are dark
+    #     navy, but they sit *on top of* the white card, so they are accepted
+    #     only where the white card already is. This is what keeps the
+    #     lettering visible in the adaptive foreground - a plain
+    #     "dark pixel" test would also swallow the navy frame.
     r, g, b, a = rounded.split()
     rgb = Image.merge("RGB", (r, g, b))
     sat = rgb.convert("HSV").getchannel("S")
@@ -157,6 +163,7 @@ def extract_artwork(master_path):
 
     inner = int(WORK * 0.06)
     mask_data = []
+    white_mask_data = []
     for idx in range(WORK * WORK):
         rr = r_data[idx]
         gg = g_data[idx]
@@ -176,12 +183,43 @@ def extract_artwork(master_path):
         # reaches the rim of the crop but never the middle, so the "inside"
         # test alone separates the white card from the white page.
         is_white_card = ll > 140 and inside
+        # Dark ink: the wordmark, the star's outline and the card shadows.
+        is_dark_ink = ll < 110
 
         keep = is_blue_card or is_white_card
         mask_data.append(255 if keep else 0)
+        # Remember where the white card is so the ink on top of it can be
+        # rescued in a second pass.
+        white_mask_data.append(255 if is_white_card else 0)
 
     card_mask = Image.new("L", (WORK, WORK))
     card_mask.putdata(mask_data)
+
+    # Second pass: the wordmark and the star's dark outline are painted on the
+    # white card, so they were rejected by the rules above. Dilate the white
+    # card region and accept dark ink that falls inside it.
+    white_mask = Image.new("L", (WORK, WORK))
+    white_mask.putdata(white_mask_data)
+    # Grow the white region so the ink is surrounded by card pixels.
+    white_grown = white_mask.filter(ImageFilter.MaxFilter(9))
+    # Ink is only "on the card" if the card is present in the neighbourhood.
+    ink_on_card = Image.new("L", (WORK, WORK))
+    ink_data = []
+    for idx in range(WORK * WORK):
+        rr = r_data[idx]
+        gg = g_data[idx]
+        bb = b_data[idx]
+        ll = lum_data[idx]
+        if ll < 110 and white_grown.getpixel((idx % WORK, idx // WORK)) > 0:
+            ink_data.append(255)
+        else:
+            ink_data.append(0)
+    ink_mask = Image.new("L", (WORK, WORK))
+    ink_mask.putdata(ink_data)
+
+    card_mask = Image.composite(
+        Image.new("L", (WORK, WORK), 255), card_mask, ink_mask
+    )
 
     # Soften the hard mask edge slightly so the artwork does not look aliased.
     card_mask = card_mask.filter(ImageFilter.GaussianBlur(0.8))
@@ -193,20 +231,47 @@ def extract_artwork(master_path):
     return rounded, card
 
 
+def _fit_to_safe_zone(card_artwork, canvas=432, fill=0.94):
+    """Scale the card artwork so it fills the adaptive safe zone.
+
+    The extracted artwork still carries a transparent margin around the cards,
+    so naively scaling it to 72/108 leaves the visible artwork noticeably
+    smaller than the safe zone allows. Cropping to the artwork's real alpha
+    bounds first makes the cards use the space they are entitled to.
+
+    ``fill`` is the fraction of the safe zone the artwork should occupy. It is
+    kept just under 1.0 because launchers may mask or zoom the icon slightly.
+    """
+    bbox = card_artwork.getchannel("A").getbbox()
+    if bbox:
+        card_artwork = card_artwork.crop(bbox)
+
+    safe = int(canvas * 72 / 108)
+    target = int(safe * fill)
+    side = max(card_artwork.size)
+    # Scale on the longer side so nothing is clipped, then centre.
+    scale = target / side
+    new_size = (max(1, int(card_artwork.width * scale)), max(1, int(card_artwork.height * scale)))
+    scaled = card_artwork.resize(new_size, Image.LANCZOS)
+
+    out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
+    offset = ((canvas - new_size[0]) // 2, (canvas - new_size[1]) // 2)
+    out.paste(scaled, offset, scaled)
+    return out
+
+
 def build_foreground(card_artwork):
     """Card artwork scaled into the 72/108 safe zone of a 432px canvas.
 
     The navy rounded square is *not* included: the adaptive background layer
     already provides that field, so keeping it out avoids a doubled frame and
     gives the artwork more room inside the safe zone.
+
+    The artwork keeps its full branding - both cards, the gold star and the
+    "VOCAB DECK" wordmark - so the icon stays recognisable on launchers that
+    render the adaptive layers at small sizes.
     """
-    canvas = 432
-    inner = int(canvas * 72 / 108)
-    scaled = card_artwork.resize((inner, inner), Image.LANCZOS)
-    fg = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
-    offset = (canvas - inner) // 2
-    fg.paste(scaled, (offset, offset), scaled)
-    return fg
+    return _fit_to_safe_zone(card_artwork)
 
 
 def build_monochrome(card_artwork):
@@ -218,8 +283,7 @@ def build_monochrome(card_artwork):
     "stack of cards" silhouette.
     """
     canvas = 432
-    inner = int(canvas * 72 / 108)
-    scaled = card_artwork.resize((inner, inner), Image.LANCZOS)
+    scaled = _fit_to_safe_zone(card_artwork, canvas=canvas)
     alpha = scaled.getchannel("A")
 
     # Thicken the alpha so the thin outline of each card survives.
@@ -243,10 +307,7 @@ def build_monochrome(card_artwork):
 
     mono = Image.new("RGBA", scaled.size, (0, 0, 0, 0))
     mono.putalpha(final_alpha)
-    out = Image.new("RGBA", (canvas, canvas), (0, 0, 0, 0))
-    offset = (canvas - inner) // 2
-    out.paste(mono, (offset, offset), mono)
-    return out
+    return mono
 
 
 def circle_mask(size):

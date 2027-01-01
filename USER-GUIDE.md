@@ -14,7 +14,7 @@ Open the app's URL in your phone browser, then:
 
 - **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen**
 - **Android (Chrome):** tap **⋮** → **Install app** (or *Add to Home screen*)
-- **Android APK (offline install):** download `vocab-deck-v0.1.0-mvp.apk`
+- **Android APK (offline install):** download `vocab-deck-v0.1.1-mvp.apk`
   from [GitHub Releases](https://github.com/Benkhelifafarouk/vocab-deck/releases/latest),
   allow installation from unknown sources, and open it.
 
